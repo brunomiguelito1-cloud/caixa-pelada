@@ -1,0 +1,19 @@
+{
+  "name": "Caixa da Pelada",
+  "short_name": "Caixa Pelada",
+  "description": "Mensalidades, compras e saldo do caixa da pelada.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "pt-BR",
+  "background_color": "#1a6d3c",
+  "theme_color": "#1a6d3c",
+  "categories": ["finance", "sports", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
