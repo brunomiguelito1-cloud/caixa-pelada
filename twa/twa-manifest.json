@@ -30,6 +30,6 @@
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://brunomiguelito1-cloud.github.io/caixa-pelada/",
-  "minSdkVersion": 21,
+  "minSdkVersion": 24,
   "fingerprints": []
 }

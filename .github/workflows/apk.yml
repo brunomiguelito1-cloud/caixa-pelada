@@ -50,10 +50,11 @@ jobs:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ github.run_id }}-caixa
           BUBBLEWRAP_KEY_PASSWORD: ${{ github.run_id }}-caixa
         run: |
-          set -o pipefail
-          (yes | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json) 2>&1 | tee ../build.log
-          (yes | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json) 2>&1 | tee -a ../build.log
+          (yes 2>/dev/null | bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json) > ../build.log 2>&1 || true
+          (yes 2>/dev/null | bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json) >> ../build.log 2>&1 || true
+          cat ../build.log
           ls -la
+          test -f app-release-signed.apk
 
       - name: Publicar APK na branch apk
         if: always()
