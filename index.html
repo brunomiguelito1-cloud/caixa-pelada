@@ -105,6 +105,9 @@ main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px)}
 .selbar[hidden],.selact [hidden]{display:none}#selDica{margin:8px 0 0}
 .ext .is{background:light-dark(#fbefc2,#3a3112);color:light-dark(#8a6d00,#e8cf6a)}.ext .is b{font-size:12px;font-family:Barlow;font-weight:600}
 .meses .isx{background:light-dark(#fbefc2,#3a3112)!important;color:light-dark(#8a6d00,#e8cf6a)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.meses .isx small{font-size:10px;font-weight:500}
+.actions .zap{flex:1 1 100%;white-space:nowrap}
+.aviso{border:1.5px solid var(--ball);background:light-dark(#fff4ee,#2a1810)}.avt{display:flex;gap:12px;align-items:center}.avt svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--ballink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.avt b{display:block;font-size:18px}.avt small{color:var(--mute);font-size:14px}
+.busca{position:relative;margin:0 0 6px}.busca svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round}.busca input{width:100%;min-height:46px;padding:10px 12px 10px 40px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
 .rowb{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;padding-inline:0}
 .tb{background:none;border:0;padding:0;text-align:left;min-height:44px}
 .resumo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--okbg);color:var(--ok);border-radius:12px;padding:12px 14px;margin:-2px 0 14px;font-size:15px}
@@ -272,11 +275,25 @@ const telZap=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.lengt
 const zapInd=j=>`<a class="zapmini" href="${esc('https://wa.me/'+telZap(j.tel)+'?text='+encodeURIComponent(cobInd(j)))}" target="_blank" rel="noopener" aria-label="Cobrar ${esc(j.nome)} no WhatsApp" title="Cobrar no privado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z" fill="currentColor"/></svg></a>`;
 const zap=()=>`<a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(cobTxt()))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z" fill="currentColor"/></svg>Enviar no WhatsApp</a>`;
 const qBtn=()=>`<button type="button" class="qbtn" data-act="quadro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/><path d="M11 13h2M15 13h2M11 16h2"/></svg><span><b>Gerar imagem do quadro</b><small>Quem pagou cada mês, gráfico e saldo · ${esc(S.ano)}</small></span><i>›</i></button>`;
+const normaliza=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const buscaHTML=()=>`<div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="busca" placeholder="Buscar jogador" aria-label="Buscar jogador" autocomplete="off"></div><p class="mute" id="buscaNada" hidden style="margin:8px 0">Ninguém com esse nome.</p>`;
+function prestTxt(){const k=S.mes,mesDe=x=>(x||'').slice(0,7)===k;
+  const men=S.men.filter(m=>mesDe(m.data)),ext=S.ext.filter(x=>mesDe(x.data)),com=S.com.filter(c=>mesDe(c.data)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+  const tm=sum(men,'valor'),te=sum(ext,'valor'),tc=sum(com,'valor'),res=tm+te-tc;const pessoas=new Set(men.map(m=>m.jogadorId)).size;
+  const L=[`⚽ *${S.cfg.nome||'Pelada'}*`,`📊 Prestação de contas — ${mesNome(k)}`,'',`💰 *Entradas: ${brl(tm+te)}*`,`• Mensalidades: ${brl(tm)}${pessoas?` (${pessoas} ${pessoas===1?'pessoa':'pessoas'})`:''}`];
+  if(ext.length)ext.forEach(x=>L.push(`• ${x.descricao}: ${brl(x.valor)}`));
+  L.push('',`🛒 *Saídas: ${brl(tc)}*`);if(com.length)com.forEach(c=>L.push(`• ${c.item}${Number(c.qtd)>1?' ('+c.qtd+'x)':''}: ${brl(c.valor)}`));else L.push('• Nenhuma compra no mês');
+  L.push('',`📈 Resultado do mês: ${res>=0?'':'-'}${brl(Math.abs(res))}`,`🏦 *Saldo em caixa: ${brl(totals().saldo)}*`);return L.join('\n')}
+function abrirPrestacao(){const txt=prestTxt();
+  sheet(`<h3>Prestação de contas</h3><p class="mute" style="margin:-8px 0 10px">${esc(mesNome(S.mes))} · pelo dia em que o dinheiro entrou ou saiu</p><pre class="prev">${esc(txt)}</pre>
+  <div class="actions"><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarPrest">Copiar</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
 function vInicio(){
   const i=mesInfo(),tot=i.cobrados.length,np=tot-i.devendo.length,res=i.arrec+i.extras-i.gasto;
   const da=doAno();const ult=[...grupos(da.men).map(g=>({...g,valor:g.total,k:'m'})),...da.com.map(c=>({...c,k:'c'})),...da.ext.map(x=>({...x,k:'e'}))].sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0)).slice(0,8);
   if(!S.jog.length&&!S.com.length&&!S.ext.length)return anoBar()+qBtn()+mesNav()+`<div class="card empty"><b>Bora montar o caixa</b>Cadastre os jogadores e o valor da mensalidade para começar.<div class="actions" style="justify-content:center"><button type="button" class="btn" data-act="tab" data-t="elenco">Cadastrar elenco</button></div></div>`;
-  return anoBar()+qBtn()+mesNav()+`<section class="card"><div class="kpis">
+  const dc=Number(S.cfg.diaCobranca)||0,hj=hoje();const aviso=dc&&S.mes===hj.slice(0,7)&&Number(hj.slice(8,10))>=dc&&i.devendo.length;
+  const banner=aviso?`<section class="card aviso"><div class="avt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 003.4 0"/></svg><div><b>Hora de cobrar!</b><small>${i.devendo.length} ${i.devendo.length===1?'jogador ainda não pagou':'jogadores ainda não pagaram'} ${esc(mesNome(S.mes).split(' ')[0])}.</small></div></div><div class="actions">${zap()}<button type="button" class="btn plain" data-act="tab" data-t="mensal">Ver quem falta</button></div></section>`:'';
+  return anoBar()+banner+qBtn()+mesNav()+`<section class="card"><div class="kpis">
     <div class="kpi"><div class="l">Entradas</div><div class="num" style="color:var(--ok)">${brl(i.arrec+i.extras)}</div></div>
     <div class="kpi"><div class="l">Saídas</div><div class="num" style="color:var(--bad)">${brl(i.gasto)}</div></div>
     <div class="kpi"><div class="l">Resultado</div><div class="num">${brl(res)}</div></div></div>
@@ -284,6 +301,7 @@ function vInicio(){
     <div class="mute">${np} de ${tot} jogadores pagaram este mês</div>
     ${i.devendo.length?`<div class="chips">${i.devendo.map(j=>`<span class="chip">${esc(j.nome)}</span>`).join('')}</div><div class="actions">${zap()}<button type="button" class="btn plain" data-act="cobrar">Copiar</button><button type="button" class="btn plain" data-act="tab" data-t="mensal">Receber</button></div>`:''}
   </section>
+  <button type="button" class="qbtn" data-act="prestacao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b>Prestação de contas</b><small>Resumo de ${esc(mesNome(S.mes).split(' ')[0])} para mandar no grupo</small></span><i>›</i></button>
   <section class="card"><h2>Últimos lançamentos</h2>${ult.length?ult.map(x=>x.k==='e'?`<div class="row"><div class="t"><b>${esc(x.descricao)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}</small></div><span class="v in">+${brl(x.valor)}</span></div>`:x.k==='m'
     ?`<button type="button" class="row rowb" data-act="extrato" data-j="${esc(x.jid)}"><div class="t"><b>${esc(x.nome)}</b><small>Mensalidade ${esc(faixa(x.meses))}${x.meses.length>1?' ('+x.meses.length+' meses)':''} · ${esc(dm(x.data))}</small></div><span class="v in">+${brl(x.valor)}</span></button>`
     :`<div class="row"><div class="t"><b>${esc(x.item)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}</small></div><span class="v out">−${brl(x.valor)}</span></div>`).join(''):'<p class="mute">Nada lançado ainda.</p>'}</section>`;
@@ -301,7 +319,7 @@ function vMensal(){
     <div class="kpi"><div class="l">Falta receber</div><div class="num" style="color:var(--bad)">${V()?brl(falta):i.devendo.length+' jog.'}</div></div></div>
     <div class="bar"><i style="width:${tot?Math.round(np/tot*100):0}%"></i></div><div class="mute">${np} de ${tot} pagaram${V()?' · mensalidade '+brl(V()):''}</div>
     ${i.devendo.length?`<div class="actions">${zap()}<button type="button" class="btn plain" data-act="cobrar">Copiar texto</button></div>`:''}<div class="actions"><button type="button" class="btn ghost" data-act="quadro" style="flex:1">Gerar imagem do quadro</button></div></section>
-  <section class="card">${i.lista.map(j=>{const p=i.pagos[j.id];const lt=p&&p[0].lote?S.men.filter(m=>m.lote===p[0].lote).length:1;return `<div class="row"><button type="button" class="t tb" data-act="extrato" data-j="${esc(j.id)}"><b>${esc(j.nome)}</b>${j.goleiro?'':linhaAno(j)}<small>${p?'Pago em '+esc(dm(p[0].data))+' · '+esc(p[0].forma||'')+(lt>1?' · '+lt+' meses de uma vez':''):(j.goleiro?'Goleiro · isento':j.ativo===false?'Inativo':porInicio(j,S.mes)?'Começou em '+esc(mesCurto(j.inicio)):isento(j,S.mes)?'Isento neste mês':'Em aberto')}</small></button>${!p&&j.goleiro?'<span class="mute">🧤</span>':!p&&isento(j,S.mes)?'<span class="isb">Isento</span>':p?`<button type="button" class="pago" data-act="extrato" data-j="${esc(j.id)}">✓ ${brl(sum(p,'valor'))}</button>`:(j.ativo!==false?zapInd(j):'')+`<button type="button" class="btn ghost" data-act="pag" data-j="${esc(j.id)}">Receber</button>`}</div>`}).join('')}</section>`;
+  <section class="card">${i.lista.length>6?buscaHTML():''}${i.lista.map(j=>{const p=i.pagos[j.id];const lt=p&&p[0].lote?S.men.filter(m=>m.lote===p[0].lote).length:1;return `<div class="row" data-nome="${esc(normaliza(j.nome))}"><button type="button" class="t tb" data-act="extrato" data-j="${esc(j.id)}"><b>${esc(j.nome)}</b>${j.goleiro?'':linhaAno(j)}<small>${p?'Pago em '+esc(dm(p[0].data))+' · '+esc(p[0].forma||'')+(lt>1?' · '+lt+' meses de uma vez':''):(j.goleiro?'Goleiro · isento':j.ativo===false?'Inativo':porInicio(j,S.mes)?'Começou em '+esc(mesCurto(j.inicio)):isento(j,S.mes)?'Isento neste mês':'Em aberto')}</small></button>${!p&&j.goleiro?'<span class="mute">🧤</span>':!p&&isento(j,S.mes)?'<span class="isb">Isento</span>':p?`<button type="button" class="pago" data-act="extrato" data-j="${esc(j.id)}">✓ ${brl(sum(p,'valor'))}</button>`:(j.ativo!==false?zapInd(j):'')+`<button type="button" class="btn ghost" data-act="pag" data-j="${esc(j.id)}">Receber</button>`}</div>`}).join('')}</section>`;
 }
 
 function vCompras(){
@@ -311,7 +329,8 @@ function vCompras(){
     <div class="kpi"><div class="l">Entradas extras</div><div class="num" style="color:var(--ok)">${brl(i.extras)}</div></div>
     <div class="kpi"><div class="l">Compras</div><div class="num" style="color:var(--bad)">${brl(i.gasto)}</div></div></div>
     <p class="mute" style="margin:8px 0 0">Mensalidades do mês: ${brl(i.arrec)} (ficam na aba Mensalidades)</p>
-    <div class="actions"><button type="button" class="btn" style="flex:1;background:var(--ok)" data-act="entrada">+ Entrada</button><button type="button" class="btn" style="flex:1" data-act="compra">+ Compra</button></div></section>
+    <div class="actions"><button type="button" class="btn" style="flex:1;background:var(--ok)" data-act="entrada">+ Entrada</button><button type="button" class="btn" style="flex:1" data-act="compra">+ Compra</button></div>
+    <div class="actions"><button type="button" class="btn plain" style="flex:1" data-act="prestacao">Prestação de contas do mês</button></div></section>
   <section class="card">${it.length?it.map(x=>x.k==='e'
     ?`<button type="button" class="row" ${rowB} data-act="entrada" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.descricao)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}${x.obs?' · '+esc(x.obs):''}</small></div><span class="v in">+${brl(x.valor)}</span></button>`
     :`<button type="button" class="row" ${rowB} data-act="compra" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.item)}</b><small>${Number(x.qtd)>1?esc(x.qtd+' × '+brl(x.unit))+' · ':''}${esc(x.categoria)} · ${esc(dm(x.data))}${x.forma?' · '+esc(x.forma):''}${x.obs?' · '+esc(x.obs):''}</small></div><span class="v out">−${brl(x.valor)}</span></button>`).join(''):'<div class="empty"><b>Nada lançado neste mês</b>Use “+ Entrada” para avulsos, rifas e doações, e “+ Compra” para bola, água, coletes…</div>'}</section>`;
@@ -321,7 +340,7 @@ function vElenco(){
   const js=[...S.jog].sort(byNome),at=js.filter(j=>j.ativo!==false).length;
   return `<section class="card"><h2>Elenco</h2><form class="inline" id="fJog"><input name="nome" placeholder="Nome do jogador" aria-label="Nome do jogador" maxlength="60" autocomplete="off"><button class="btn">Adicionar</button></form>
   <p class="mute" style="margin:10px 0 0">${at} ativo${at===1?'':'s'}${js.length>at?' · '+(js.length-at)+' inativo'+(js.length-at===1?'':'s'):''}. Inativos não aparecem como devendo.</p>
-  ${js.map(j=>`<div class="row"><div class="t"><b>${esc(j.nome)}</b>${j.goleiro?'<small>Goleiro · isento</small>':''}</div><button type="button" class="ib" style="font-size:16px" data-act="jog" data-id="${esc(j.id)}" aria-label="Editar ${esc(j.nome)}">✎</button><button type="button" class="sw" role="switch" aria-checked="${j.ativo!==false}" aria-label="Ativo" data-act="ativo" data-id="${esc(j.id)}"></button></div>`).join('')}</section>
+  ${js.length>6?buscaHTML():''}${js.map(j=>`<div class="row" data-nome="${esc(normaliza(j.nome))}"><div class="t"><b>${esc(j.nome)}</b>${j.goleiro?'<small>Goleiro · isento</small>':''}</div><button type="button" class="ib" style="font-size:16px" data-act="jog" data-id="${esc(j.id)}" aria-label="Editar ${esc(j.nome)}">✎</button><button type="button" class="sw" role="switch" aria-checked="${j.ativo!==false}" aria-label="Ativo" data-act="ativo" data-id="${esc(j.id)}"></button></div>`).join('')}</section>
   <section class="card"><p class="mute" style="margin:0">Nome da pelada, mensalidade, Pix e mensagem de cobrança ficam em <button type="button" data-tab="ajustes" style="background:none;border:0;padding:0;color:var(--ballink);font-weight:600;text-decoration:underline">Ajustes ⚙</button>.</p></section>`;
 }
 
@@ -333,6 +352,7 @@ function vAjustes(){
     <label class="f">Nome da pelada<input name="nome" value="${esc(S.cfg.nome)}" maxlength="40" placeholder="Ex.: Pelada Serra Verde"></label>
     <label class="f">Valor da mensalidade em ${S.ano} (R$)<input name="valor" inputmode="decimal" value="${esc(vIn(V()))}" placeholder="0,00"></label>
     <label class="f">Chave Pix para receber<input name="pix" value="${esc(S.cfg.pix)}" maxlength="80" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
+    <label class="f">Dia de cobrar (opcional)<select name="diaCobranca"><option value="">Sem aviso</option>${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value="${d}"${Number(S.cfg.diaCobranca)===d?' selected':''}>A partir do dia ${d}</option>`).join('')}</select><small style="display:block;margin-top:4px">A partir desse dia, o Início avisa quem ainda não pagou o mês.</small></label>
     <label class="f" style="margin-bottom:0">Saldo inicial em caixa (R$)<input name="saldoInicial" inputmode="decimal" value="${esc(vIn(S.cfg.saldoInicial))}" placeholder="0,00"></label></section>
   <section class="card"><h2>Mensagem de cobrança</h2>
     <p class="mute" style="margin:0 0 8px">Toque num campo para inserir no texto. Ele é trocado pelo valor certo na hora de enviar.</p>
@@ -546,6 +566,8 @@ document.addEventListener('click',async e=>{
   else if(k==='pag')abrirPag(a.dataset.j,a.dataset.id);
   else if(k==='compra')abrirCompra(a.dataset.id);
   else if(k==='entrada')abrirEntrada(a.dataset.id);
+  else if(k==='prestacao')abrirPrestacao();
+  else if(k==='copiarPrest'){try{await navigator.clipboard.writeText(prestTxt());toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar. Toque e segure no texto.')}}
   else if(k==='extrato')abrirExtrato(a.dataset.j);
   else if(k==='jog')abrirJog(a.dataset.id);
   else if(k==='ativo'){const j=S.jog.find(x=>x.id===a.dataset.id);if(j){const {id:_,...r}=j;await put('jogadores',j.id,{...r,ativo:j.ativo===false})}}
@@ -554,7 +576,7 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(txt);toast('Cobrança copiada. É só colar no grupo.')}catch{sheet(`<h3>Cobrança</h3><p class="mute">Copie o texto abaixo:</p><textarea readonly style="width:100%;min-height:120px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px">${esc(txt)}</textarea><div class="actions"><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}}
 });
 for(const ev of ['keyup','click','select'])document.addEventListener(ev,e=>{if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd]});
-document.addEventListener('input',e=>{if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd];if(e.target.closest('#fCfg')){S.sujo=true;prev()}});
+document.addEventListener('input',e=>{if(e.target.id==='busca'){const q=normaliza(e.target.value.trim());let n=0;document.querySelectorAll('[data-nome]').forEach(r=>{const ok=!q||r.dataset.nome.includes(q);r.style.display=ok?'':'none';if(ok)n++});const nd=$('buscaNada');if(nd)nd.hidden=n>0;return}if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd];if(e.target.closest('#fCfg')){S.sujo=true;prev()}});
 document.addEventListener('change',e=>{if(e.target.id==='selAno'){const v=e.target.value;if(v==='novo'){e.target.value=String(S.ano);abrirAno()}else setAno(+v)}});
 document.addEventListener('submit',async e=>{
   if(e.target.id==='fJog'){e.preventDefault();const i=e.target.nome;const nome=i.value.trim();if(!nome)return;
@@ -563,7 +585,7 @@ document.addEventListener('submit',async e=>{
   else if(e.target.id==='fCfg'){e.preventDefault();const f=new FormData(e.target);const valor=num(f.get('valor')||0),si=num(f.get('saldoInicial')||0);
     if(isNaN(valor)||isNaN(si)){toast('Confira os valores.');return}
     if(!db||S.ro){toast('Sem conexão: não foi possível salvar.');return}
-    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
+    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
 });
 
 let qBlob=null,qAno=0;
@@ -666,9 +688,9 @@ $('sheet').addEventListener('click',async e=>{
 // ---------- Supabase ----------
 const SB_URL='https://gzpwjszizlllofszzupi.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd6cHdqc3ppemxsbG9mc3p6dXBpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1ODYxOTcsImV4cCI6MjExMjE2MjE5N30.L7MBo93f_Kv7kQz62lLLau47kccmiFH7PKiOPiIPHrQ';
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
-const NUMS=new Set(['valor','unit','saldo_inicial','qtd','criado']);
-const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','pix','template','template2','anos']};
+const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial',diaCobranca:'dia_cobranca'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
+const NUMS=new Set(['valor','unit','saldo_inicial','qtd','criado','dia_cobranca']);
+const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','pix','template','template2','anos','dia_cobranca']};
 function toRow(t,o,id){const r={id};for(const c of COLS[t]){let v=o[RMAP[c]||c];if(v===undefined||v==='' && c==='data')v=null;
   if(c==='isentos'||c==='anos')v=Array.isArray(v)?v:[];if(c==='valores'&&(v==null||typeof v!=='object'))v={};if(c==='ativo'&&v==null)v=true;if(c==='goleiro'&&v==null)v=false;if(c==='qtd'&&v==null)v=1;r[c]=v}return r}
 function fromRow(r){const o={};for(const k in r){if(k==='id')continue;let v=r[k];if(v===null)continue;if(NUMS.has(k))v=Number(v);o[RMAP[k]||k]=v}return o}
