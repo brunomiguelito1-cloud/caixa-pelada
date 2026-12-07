@@ -1,6 +1,6 @@
 // Caixa da Pelada - service worker
 // Guarda a "casca" do app para abrir rápido. Os dados sempre vêm do Supabase.
-const CACHE = 'caixa-pelada-v1';
+const CACHE = 'caixa-pelada-v2';
 const CASCA = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return; // Supabase, fontes e bibliotecas: direto da internet
   // Primeiro a internet (sempre a versão mais nova); sem internet, a cópia guardada
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(req, copia)); }
         return res;
