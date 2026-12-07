@@ -97,7 +97,10 @@ main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px)}
 .isb{font-size:14px;font-weight:600;color:light-dark(#8a6d00,#e8cf6a);background:light-dark(#fbefc2,#3a3112);padding:8px 12px;border-radius:10px}
 .ext button{position:relative}.ext button[aria-pressed=true]{outline:3px solid var(--ball);outline-offset:-3px;background:light-dark(#ffe3d6,#4a2414)!important}
 .ext button[aria-pressed=true]::after{content:'✓';position:absolute;top:2px;right:4px;font-size:12px;font-weight:800;color:var(--ballink)}
-.selact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.selact .btn{padding:0 10px;white-space:normal;line-height:1.15}.selact [data-sa=desis]{grid-column:1/-1}
+.selact{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+[data-mt]{white-space:normal!important;line-height:1.15}.selact .btn{padding:0 10px;white-space:normal;line-height:1.15}.selact [data-sa=desis]{grid-column:1/-1}
+.selact [data-sa=rec]{grid-column:1/-1;white-space:nowrap;min-height:48px;font-size:16px}
+#pOk,#cOk{flex:1 1 100%!important;white-space:nowrap;min-height:50px;font-size:16px}
 .selbar{background:var(--bg);border:1.5px solid var(--ball);border-radius:12px;padding:10px 12px;margin:10px 0}
 .selbar[hidden],.selact [hidden]{display:none}#selDica{margin:8px 0 0}
 .ext .is{background:light-dark(#fbefc2,#3a3112);color:light-dark(#8a6d00,#e8cf6a)}.ext .is b{font-size:12px;font-family:Barlow;font-weight:600}
