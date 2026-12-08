@@ -106,6 +106,7 @@ main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px)}
 .ext .is{background:light-dark(#fbefc2,#3a3112);color:light-dark(#8a6d00,#e8cf6a)}.ext .is b{font-size:12px;font-family:Barlow;font-weight:600}
 .meses .isx{background:light-dark(#fbefc2,#3a3112)!important;color:light-dark(#8a6d00,#e8cf6a)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.meses .isx small{font-size:10px;font-weight:500}
 .actions .zap{flex:1 1 100%;white-space:nowrap}
+.pseg{display:flex;gap:6px;margin:-4px 0 12px}.pseg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}.pseg button[aria-pressed=true]{background:var(--pitch);color:#fff;border-color:var(--pitch)}
 .aviso{border:1.5px solid var(--ball);background:light-dark(#fff4ee,#2a1810)}.avt{display:flex;gap:12px;align-items:center}.avt svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--ballink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.avt b{display:block;font-size:18px}.avt small{color:var(--mute);font-size:14px}
 .busca{position:relative;margin:0 0 6px}.busca svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round}.busca input{width:100%;min-height:46px;padding:10px 12px 10px 40px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
 .rowb{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;padding-inline:0}
@@ -277,16 +278,71 @@ const zap=()=>`<a class="btn zap" href="${esc('https://wa.me/?text='+encodeURICo
 const qBtn=()=>`<button type="button" class="qbtn" data-act="quadro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/><path d="M11 13h2M15 13h2M11 16h2"/></svg><span><b>Gerar imagem do quadro</b><small>Quem pagou cada mês, gráfico e saldo · ${esc(S.ano)}</small></span><i>›</i></button>`;
 const normaliza=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const buscaHTML=()=>`<div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="busca" placeholder="Buscar jogador" aria-label="Buscar jogador" autocomplete="off"></div><p class="mute" id="buscaNada" hidden style="margin:8px 0">Ninguém com esse nome.</p>`;
-function prestTxt(){const k=S.mes,mesDe=x=>(x||'').slice(0,7)===k;
-  const men=S.men.filter(m=>mesDe(m.data)),ext=S.ext.filter(x=>mesDe(x.data)),com=S.com.filter(c=>mesDe(c.data)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
-  const tm=sum(men,'valor'),te=sum(ext,'valor'),tc=sum(com,'valor'),res=tm+te-tc;const pessoas=new Set(men.map(m=>m.jogadorId)).size;
-  const L=[`⚽ *${S.cfg.nome||'Pelada'}*`,`📊 Prestação de contas — ${mesNome(k)}`,'',`💰 *Entradas: ${brl(tm+te)}*`,`• Mensalidades: ${brl(tm)}${pessoas?` (${pessoas} ${pessoas===1?'pessoa':'pessoas'})`:''}`];
-  if(ext.length)ext.forEach(x=>L.push(`• ${x.descricao}: ${brl(x.valor)}`));
-  L.push('',`🛒 *Saídas: ${brl(tc)}*`);if(com.length)com.forEach(c=>L.push(`• ${c.item}${Number(c.qtd)>1?' ('+c.qtd+'x)':''}: ${brl(c.valor)}`));else L.push('• Nenhuma compra no mês');
-  L.push('',`📈 Resultado do mês: ${res>=0?'':'-'}${brl(Math.abs(res))}`,`🏦 *Saldo em caixa: ${brl(totals().saldo)}*`);return L.join('\n')}
-function abrirPrestacao(){const txt=prestTxt();
-  sheet(`<h3>Prestação de contas</h3><p class="mute" style="margin:-8px 0 10px">${esc(mesNome(S.mes))} · pelo dia em que o dinheiro entrou ou saiu</p><pre class="prev">${esc(txt)}</pre>
-  <div class="actions"><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarPrest">Copiar</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
+function prestDados(tipo){const k=tipo==='ano'?String(S.ano):S.mes,n=k.length,de=x=>(x||'').slice(0,n)===k;
+  const men=S.men.filter(m=>de(m.data)),ext=S.ext.filter(x=>de(x.data)),com=S.com.filter(c=>de(c.data)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+  const tm=sum(men,'valor'),te=sum(ext,'valor'),tc=sum(com,'valor');const cats={};for(const c of com){const g=c.categoria||'Outros';cats[g]=(cats[g]||0)+(Number(c.valor)||0)}
+  const ent=Array(12).fill(0),sai=Array(12).fill(0);if(tipo==='ano'){for(const m of men)ent[+m.data.slice(5,7)-1]+=Number(m.valor)||0;for(const x of ext)ent[+x.data.slice(5,7)-1]+=Number(x.valor)||0;for(const c of com)sai[+c.data.slice(5,7)-1]+=Number(c.valor)||0}
+  return{k,men,ext,com,tm,te,tc,res:tm+te-tc,pessoas:new Set(men.map(m=>m.jogadorId)).size,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),ent,sai,titulo:tipo==='ano'?'ano de '+k:mesNome(k)}}
+const sinal=v=>(v<0?'-':'')+brl(Math.abs(v));
+function prestTxt(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),ano=tipo==='ano';
+  const L=[`⚽ *${S.cfg.nome||'Pelada'}*`,`📊 Prestação de contas — ${ano?d.k:mesNome(d.k)}`,'',`💰 *${ano?'Entrou no ano':'Entradas'}: ${brl(d.tm+d.te)}*`,`• Mensalidades: ${brl(d.tm)}${!ano&&d.pessoas?` (${d.pessoas} ${d.pessoas===1?'pessoa':'pessoas'})`:''}`];
+  if(ano){if(d.te)L.push(`• Outras entradas: ${brl(d.te)}`)}else d.ext.forEach(x=>L.push(`• ${x.descricao}: ${brl(x.valor)}`));
+  L.push('',`🛒 *${ano?'Saiu no ano':'Saídas'}: ${brl(d.tc)}*`);
+  if(ano){if(d.cats.length)d.cats.forEach(([g,v])=>L.push(`• ${g}: ${brl(v)}`));else L.push('• Nenhuma compra no ano')}
+  else if(d.com.length)d.com.forEach(c=>L.push(`• ${c.item}${Number(c.qtd)>1?' ('+c.qtd+'x)':''}: ${brl(c.valor)}`));else L.push('• Nenhuma compra no mês');
+  L.push('',`📈 *${ano?'Sobrou no ano':'Resultado do mês'}: ${sinal(d.res)}*`,`🏦 Saldo em caixa hoje: ${brl(totals().saldo)}`);return L.join('\n')}
+function abrirPrestacao(tipo){tipo=tipo||'mes';S.prestTipo=tipo;S.prestBlob=null;const txt=prestTxt(tipo);
+  sheet(`<h3>Prestação de contas</h3><div class="pseg"><button type="button" data-act="prestacao" data-tipo="mes" aria-pressed="${tipo==='mes'}">Mês · ${esc(mesNome(S.mes).split(' ')[0])}</button><button type="button" data-act="prestacao" data-tipo="ano" aria-pressed="${tipo==='ano'}">Ano · ${esc(S.ano)}</button></div>
+  <div id="prestBox"><pre class="prev">${esc(txt)}</pre></div>
+  <p class="mute" style="margin:8px 0 0;font-size:13px">Conta pelo dia em que o dinheiro entrou ou saiu.</p>
+  <div class="actions"><button type="button" class="btn" id="prestImg" style="flex:1 1 100%" data-act="prestImagem">Gerar imagem com gráfico</button><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener">Enviar texto no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarPrest">Copiar texto</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
+async function compartilharBlob(blob,nome,titulo){
+  try{const file=new File([blob],nome,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(err){if(err&&err.name==='AbortError')return}
+  try{const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download=nome;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Imagem salva. Agora é só mandar no grupo.')}catch{toast('Toque e segure na imagem para salvar.')}}
+async function gerarPrestImagem(){const tipo=S.prestTipo||'mes',b=$('prestImg');if(b){b.disabled=true;b.textContent='Desenhando…'}
+  const cv=await desenharPrest(tipo);if(S.prestTipo!==tipo||!$('prestBox'))return;
+  const img=new Image();img.src=cv.toDataURL('image/png');img.alt='Prestação de contas';img.style.cssText='width:100%;border-radius:12px;display:block';$('prestBox').replaceChildren(img);
+  cv.toBlob(bl=>{S.prestBlob=bl;const x=$('prestImg');if(x){x.disabled=!bl;x.textContent='Compartilhar / salvar imagem';x.dataset.act='prestShare'}})}
+async function desenharPrest(tipo){
+  try{await Promise.all(['800 60px "Barlow Condensed"','700 20px "Barlow Condensed"','600 20px Barlow','400 20px Barlow'].map(f=>document.fonts.load(f)))}catch{}
+  const d=prestDados(tipo),ano=tipo==='ano',W=1080,P=40,HEAD=230,KH=150;
+  const lEnt=ano?[['Mensalidades',d.tm],...(d.te?[['Outras entradas',d.te]]:[])]:[[`Mensalidades${d.pessoas?' ('+d.pessoas+(d.pessoas===1?' pessoa)':' pessoas)'):''}`,d.tm],...d.ext.map(x=>[x.descricao,Number(x.valor)||0])];
+  let lSai=ano?d.cats.slice():d.com.map(c=>[c.item+(Number(c.qtd)>1?' ('+c.qtd+'x)':''),Number(c.valor)||0]).sort((a,b)=>b[1]-a[1]);
+  if(lSai.length>10){const resto=lSai.slice(9).reduce((s,x)=>s+x[1],0);lSai=lSai.slice(0,9).concat([['Outros',resto]])}
+  const RH=44,secH=n=>96+Math.max(n,1)*RH+20,CH=ano?380:0;
+  const H=HEAD-40+KH+30+(ano?CH+30:0)+secH(lEnt.length)+30+secH(lSai.length)+30+120+70;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const F=(w,s,f)=>c.font=`${w} ${s}px ${f==='c'?'"Barlow Condensed"':'Barlow'},sans-serif`;c.textBaseline='alphabetic';
+  c.fillStyle='#eef1ea';c.fillRect(0,0,W,H);
+  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?'#1f7a44':'#1a6d3c';c.fillRect(x,0,80,HEAD)}
+  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=3;c.beginPath();c.arc(W-150,HEAD/2-20,66,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(W-150,0);c.lineTo(W-150,HEAD);c.stroke();
+  c.fillStyle='#fff';F(800,58,'c');c.fillText(fit(c,(S.cfg.nome||'Pelada').toUpperCase(),W-2*P-230),P,90);
+  F(600,28,'b');c.fillStyle='#d9f0e0';c.fillText('Prestação de contas · '+(ano?d.k:mesNome(d.k).replace(/^./,m=>m.toUpperCase())),P,136);
+  let y=HEAD-40;const kw=(W-2*P+32-2*16)/3;
+  [[ano?'Entrou no ano':'Entrou no mês',brl(d.tm+d.te),'#17693a','#e3f3e8','#5b6a60'],[ano?'Saiu no ano':'Saiu no mês',brl(d.tc),'#c93f0c','#fde9e1','#5b6a60'],[ano?'Sobrou no ano':'Sobrou no mês',sinal(d.res),d.res<0?'#ff9a72':'#ffffff','#13201a','#9fb3a6']].forEach(([l,v,fg,bg,lc],k)=>{
+    const x=P-16+k*(kw+16);c.shadowColor='rgba(0,0,0,.14)';c.shadowBlur=20;c.shadowOffsetY=6;c.fillStyle=bg;rr(c,x,y,kw,KH,20);c.fill();c.shadowColor='transparent';
+    F(600,21,'b');c.fillStyle=lc;c.fillText(l,x+22,y+46);F(800,46,'c');c.fillStyle=fg;c.fillText(fit(c,v,kw-40),x+22,y+108)});
+  y+=KH+30;
+  const card=(h)=>{c.fillStyle='#fff';rr(c,P-16,y,W-2*P+32,h,20);c.fill()};
+  if(ano){card(CH);F(800,32,'c');c.fillStyle='#13201a';c.fillText('Entradas x saídas por mês',P+4,y+50);
+    F(600,18,'b');c.fillStyle='#2e9e5b';rr(c,W-P-290,y+32,16,16,4);c.fill();c.fillStyle='#5b6a60';c.fillText('Entradas',W-P-266,y+47);c.fillStyle='#ff5a1f';rr(c,W-P-150,y+32,16,16,4);c.fill();c.fillStyle='#5b6a60';c.fillText('Saídas',W-P-126,y+47);
+    const gx=P+4,gw=W-2*P-8,gy=y+92,gh=CH-150,mx=Math.max(1,...d.ent,...d.sai),sw=gw/12,bw=Math.min(22,sw/2-6);
+    c.strokeStyle='#e1e6dd';c.lineWidth=1;for(let q=0;q<=2;q++){const ly=gy+gh-gh*q/2;c.beginPath();c.moveTo(gx,ly);c.lineTo(gx+gw,ly);c.stroke()}
+    for(let k=0;k<12;k++){const cx=gx+k*sw+sw/2,he=gh*d.ent[k]/mx,hs=gh*d.sai[k]/mx;
+      if(he>0){c.fillStyle='#2e9e5b';rr(c,cx-bw-2,gy+gh-he,bw,he,he>8?6:1);c.fill()}if(hs>0){c.fillStyle='#ff5a1f';rr(c,cx+2,gy+gh-hs,bw,hs,hs>8?6:1);c.fill()}
+      F(700,15,'c');c.textAlign='center';if(d.ent[k]){c.fillStyle='#17693a';c.fillText(nfmt(Math.round(d.ent[k])),cx-bw/2-2,gy+gh-he-8)}if(d.sai[k]){c.fillStyle='#c93f0c';c.fillText(nfmt(Math.round(d.sai[k])),cx+bw/2+2,gy+gh-hs-8-(d.ent[k]&&Math.abs(he-hs)<18?16:0))}
+      F(700,18,'c');c.fillStyle='#5b6a60';c.fillText(MES[k],cx,gy+gh+30);c.textAlign='left'}
+    y+=CH+30}
+  const secao=(titulo,linhas,cor,txtCor,vazio)=>{const h=secH(linhas.length);card(h);F(800,32,'c');c.fillStyle='#13201a';c.fillText(titulo,P+4,y+50);
+    const mx=Math.max(1,...linhas.map(x=>x[1])),lx=P+4,bx=P+380,vx=W-P-4,bwM=vx-bx-170;let yy=y+96;
+    if(!linhas.length){F(500,22,'b');c.fillStyle='#5b6a60';c.fillText(vazio,lx,yy+8)}
+    linhas.forEach(([l,v])=>{F(600,22,'b');c.fillStyle='#13201a';c.fillText(fit(c,l,bx-lx-16),lx,yy+8);c.fillStyle='#eceee8';rr(c,bx,yy-14,bwM,20,10);c.fill();c.fillStyle=cor;rr(c,bx,yy-14,Math.max(8,bwM*v/mx),20,10);c.fill();F(700,26,'c');c.fillStyle=txtCor;c.textAlign='right';c.fillText(brl(v),vx,yy+8);c.textAlign='left';yy+=RH});
+    y+=h+30};
+  secao('De onde veio o dinheiro',lEnt,'#2e9e5b','#17693a','Nenhuma entrada');
+  secao(ano?'Para onde foi (por categoria)':'Para onde foi o dinheiro',lSai,'#ff5a1f','#c93f0c',ano?'Nenhuma compra no ano':'Nenhuma compra no mês');
+  c.fillStyle='#1a6d3c';rr(c,P-16,y,W-2*P+32,120,20);c.fill();F(600,24,'b');c.fillStyle='#d9f0e0';c.fillText('Saldo em caixa hoje',P+8,y+50);F(800,54,'c');c.fillStyle='#fff';c.textAlign='right';c.fillText(brl(totals().saldo),W-P-8,y+80);c.textAlign='left';
+  F(500,18,'b');c.fillStyle='#5b6a60';const dt=new Date();c.fillText(`Gerado em ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} · conta pelo dia em que o dinheiro entrou ou saiu`,P,H-30);
+  return cv}
 function vInicio(){
   const i=mesInfo(),tot=i.cobrados.length,np=tot-i.devendo.length,res=i.arrec+i.extras-i.gasto;
   const da=doAno();const ult=[...grupos(da.men).map(g=>({...g,valor:g.total,k:'m'})),...da.com.map(c=>({...c,k:'c'})),...da.ext.map(x=>({...x,k:'e'}))].sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0)).slice(0,8);
@@ -566,8 +622,10 @@ document.addEventListener('click',async e=>{
   else if(k==='pag')abrirPag(a.dataset.j,a.dataset.id);
   else if(k==='compra')abrirCompra(a.dataset.id);
   else if(k==='entrada')abrirEntrada(a.dataset.id);
-  else if(k==='prestacao')abrirPrestacao();
-  else if(k==='copiarPrest'){try{await navigator.clipboard.writeText(prestTxt());toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar. Toque e segure no texto.')}}
+  else if(k==='prestacao')abrirPrestacao(a.dataset.tipo);
+  else if(k==='prestImagem')gerarPrestImagem();
+  else if(k==='prestShare'){if(S.prestBlob)compartilharBlob(S.prestBlob,`prestacao-${S.prestTipo==='ano'?S.ano:S.mes}.png`,'Prestação de contas')}
+  else if(k==='copiarPrest'){try{await navigator.clipboard.writeText(prestTxt(S.prestTipo));toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar. Toque e segure no texto.')}}
   else if(k==='extrato')abrirExtrato(a.dataset.j);
   else if(k==='jog')abrirJog(a.dataset.id);
   else if(k==='ativo'){const j=S.jog.find(x=>x.id===a.dataset.id);if(j){const {id:_,...r}=j;await put('jogadores',j.id,{...r,ativo:j.ativo===false})}}
