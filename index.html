@@ -295,17 +295,21 @@ function prestTxt(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),a
   else if(ano){let m='';d.com.forEach(c=>{const k=(c.data||'').slice(0,7);if(k!==m){m=k;const t=sum(d.com.filter(x=>(x.data||'').slice(0,7)===k),'valor');L.push(`_${mesNome(k).replace(/^./,x=>x.toUpperCase())} (${brl(t)})_`)}L.push(lc(c))})}
   else d.com.forEach(c=>L.push(lc(c)));
   L.push('',`📈 *${ano?'Sobrou no ano':'Resultado do mês'}: ${sinal(d.res)}*`,`🏦 Saldo em caixa hoje: ${brl(totals().saldo)}`);return L.join('\n')}
+function prestCurto(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),ano=tipo==='ano',nm=S.cfg.nome||'Pelada';
+  const per=ano?'do ano de '+d.k:'de '+mesNome(d.k);
+  return [`⚽ *${nm}* — prestação de contas ${per}`,'',`💰 Entrou: ${sinal(d.tm+d.te+d.carry)}`,`🛒 Saiu: ${brl(d.tc)}${d.com.length?` (${d.com.length} ${d.com.length===1?'compra':'compras'})`:''}`,`📈 ${ano?'Sobrou no ano':'Sobrou no mês'}: ${sinal(d.res)}`,`🏦 Em caixa hoje: ${brl(totals().saldo)}`,'',`Tudo detalhado na imagem. Qualquer dúvida, é só chamar! 🤝`].join('\n')}
 function abrirPrestacao(tipo){tipo=tipo||'mes';S.prestTipo=tipo;S.prestBlob=null;const txt=prestTxt(tipo);
   sheet(`<h3>Prestação de contas</h3><div class="pseg"><button type="button" data-act="prestacao" data-tipo="mes" aria-pressed="${tipo==='mes'}">Mês · ${esc(mesNome(S.mes).split(' ')[0])}</button><button type="button" data-act="prestacao" data-tipo="ano" aria-pressed="${tipo==='ano'}">Ano · ${esc(S.ano)}</button></div>
   <div id="prestBox"><pre class="prev">${esc(txt)}</pre></div>
   <p class="mute" style="margin:8px 0 0;font-size:13px">Conta pelo dia em que o dinheiro entrou ou saiu.</p>
   <div class="actions"><button type="button" class="btn" id="prestImg" style="flex:1 1 100%" data-act="prestImagem">Gerar imagem</button><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener">Enviar texto no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarPrest">Copiar texto</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
-async function compartilharBlob(blob,nome,titulo){
-  try{const file=new File([blob],nome,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(err){if(err&&err.name==='AbortError')return}
+async function compartilharBlob(blob,nome,titulo,texto){
+  if(texto){try{navigator.clipboard.writeText(texto).catch(()=>{})}catch{}}
+  try{const file=new File([blob],nome,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share(texto?{files:[file],title:titulo,text:texto}:{files:[file],title:titulo});return}}catch(err){if(err&&err.name==='AbortError')return}
   try{const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download=nome;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Imagem salva. Agora é só mandar no grupo.')}catch{toast('Toque e segure na imagem para salvar.')}}
 async function gerarPrestImagem(){const tipo=S.prestTipo||'mes',b=$('prestImg');if(b){b.disabled=true;b.textContent='Desenhando…'}
   const cv=await desenharPrest(tipo);if(S.prestTipo!==tipo||!$('prestBox'))return;
-  const img=new Image();img.src=cv.toDataURL('image/png');img.alt='Prestação de contas';img.style.cssText='width:100%;border-radius:12px;display:block';$('prestBox').replaceChildren(img);
+  const img=new Image();img.src=cv.toDataURL('image/png');img.alt='Prestação de contas';img.style.cssText='width:100%;border-radius:12px;display:block';const cap=document.createElement('div');cap.innerHTML=`<p class="mute" style="margin:12px 0 4px;font-size:14px">Texto que vai junto com a imagem (também fica copiado):</p><pre class="prev">${esc(prestCurto(tipo))}</pre>`;$('prestBox').replaceChildren(img,cap);
   cv.toBlob(bl=>{S.prestBlob=bl;const x=$('prestImg');if(x){x.disabled=!bl;x.textContent='Compartilhar / salvar imagem';x.dataset.act='prestShare'}})}
 async function desenharPrest(tipo){
   try{await Promise.all(['800 60px "Barlow Condensed"','700 20px "Barlow Condensed"','600 20px Barlow','400 20px Barlow'].map(f=>document.fonts.load(f)))}catch{}
@@ -655,7 +659,7 @@ document.addEventListener('click',async e=>{
   else if(k==='cxPer'){S.cxPer=a.dataset.v;render()}
   else if(k==='cxTipo'){S.cxTipo=a.dataset.v;render()}
   else if(k==='prestImagem')gerarPrestImagem();
-  else if(k==='prestShare'){if(S.prestBlob)compartilharBlob(S.prestBlob,`prestacao-${S.prestTipo==='ano'?S.ano:S.mes}.png`,'Prestação de contas')}
+  else if(k==='prestShare'){if(S.prestBlob)compartilharBlob(S.prestBlob,`prestacao-${S.prestTipo==='ano'?S.ano:S.mes}.png`,'Prestação de contas',prestCurto(S.prestTipo))}
   else if(k==='copiarPrest'){try{await navigator.clipboard.writeText(prestTxt(S.prestTipo));toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar. Toque e segure no texto.')}}
   else if(k==='extrato')abrirExtrato(a.dataset.j);
   else if(k==='jog')abrirJog(a.dataset.id);
