@@ -282,10 +282,11 @@ function prestDados(tipo){const k=tipo==='ano'?String(S.ano):S.mes,n=k.length,de
   const men=S.men.filter(m=>de(m.data)),ext=S.ext.filter(x=>de(x.data)),com=S.com.filter(c=>de(c.data)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
   const tm=sum(men,'valor'),te=sum(ext,'valor'),tc=sum(com,'valor');const cats={};for(const c of com){const g=c.categoria||'Outros';cats[g]=(cats[g]||0)+(Number(c.valor)||0)}
   const ent=Array(12).fill(0),sai=Array(12).fill(0);if(tipo==='ano'){for(const m of men)ent[+m.data.slice(5,7)-1]+=Number(m.valor)||0;for(const x of ext)ent[+x.data.slice(5,7)-1]+=Number(x.valor)||0;for(const c of com)sai[+c.data.slice(5,7)-1]+=Number(c.valor)||0}
-  return{k,men,ext,com,tm,te,tc,res:tm+te-tc,pessoas:new Set(men.map(m=>m.jogadorId)).size,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),ent,sai,titulo:tipo==='ano'?'ano de '+k:mesNome(k)}}
+  let carry=0;if(tipo==='ano'){const ini=k+'-01-01',antes=x=>x.data&&x.data<ini;carry=(Number(S.cfg.saldoInicial)||0)+sum(S.men.filter(antes),'valor')+sum(S.ext.filter(antes),'valor')-sum(S.com.filter(antes),'valor');carry=Math.round(carry*100)/100}
+  return{k,men,ext,com,tm,te,tc,carry,anoAnt:Number(k.slice(0,4))-1,res:tm+te+carry-tc,pessoas:new Set(men.map(m=>m.jogadorId)).size,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),ent,sai,titulo:tipo==='ano'?'ano de '+k:mesNome(k)}}
 const sinal=v=>(v<0?'-':'')+brl(Math.abs(v));
 function prestTxt(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),ano=tipo==='ano';
-  const L=[`⚽ *${S.cfg.nome||'Pelada'}*`,`📊 Prestação de contas — ${ano?d.k:mesNome(d.k)}`,'',`💰 *${ano?'Entrou no ano':'Entradas'}: ${brl(d.tm+d.te)}*`,`• Mensalidades: ${brl(d.tm)}${!ano&&d.pessoas?` (${d.pessoas} ${d.pessoas===1?'pessoa':'pessoas'})`:''}`];
+  const L=[`⚽ *${S.cfg.nome||'Pelada'}*`,`📊 Prestação de contas — ${ano?d.k:mesNome(d.k)}`,'',`💰 *${ano?'Entrou no ano':'Entradas'}: ${sinal(d.tm+d.te+d.carry)}*`,...(ano&&d.carry?[`• Saldo de ${d.anoAnt}: ${sinal(d.carry)}`]:[]),`• Mensalidades: ${brl(d.tm)}${!ano&&d.pessoas?` (${d.pessoas} ${d.pessoas===1?'pessoa':'pessoas'})`:''}`];
   if(ano){if(d.te)L.push(`• Outras entradas: ${brl(d.te)}`)}else d.ext.forEach(x=>L.push(`• ${x.descricao}: ${brl(x.valor)}`));
   L.push('',`🛒 *${ano?'Saiu no ano':'Saídas'}: ${brl(d.tc)}*`);
   if(ano){if(d.cats.length)d.cats.forEach(([g,v])=>L.push(`• ${g}: ${brl(v)}`));else L.push('• Nenhuma compra no ano')}
@@ -306,7 +307,7 @@ async function gerarPrestImagem(){const tipo=S.prestTipo||'mes',b=$('prestImg');
 async function desenharPrest(tipo){
   try{await Promise.all(['800 60px "Barlow Condensed"','700 20px "Barlow Condensed"','600 20px Barlow','400 20px Barlow'].map(f=>document.fonts.load(f)))}catch{}
   const d=prestDados(tipo),ano=tipo==='ano',W=1080,P=40,HEAD=230,KH=150;
-  const lEnt=ano?[['Mensalidades',d.tm],...(d.te?[['Outras entradas',d.te]]:[])]:[[`Mensalidades${d.pessoas?' ('+d.pessoas+(d.pessoas===1?' pessoa)':' pessoas)'):''}`,d.tm],...d.ext.map(x=>[x.descricao,Number(x.valor)||0])];
+  const lEnt=ano?[...(d.carry?[[`Saldo de ${d.anoAnt}`,d.carry]]:[]),['Mensalidades',d.tm],...(d.te?[['Outras entradas',d.te]]:[])]:[[`Mensalidades${d.pessoas?' ('+d.pessoas+(d.pessoas===1?' pessoa)':' pessoas)'):''}`,d.tm],...d.ext.map(x=>[x.descricao,Number(x.valor)||0])];
   let lSai=ano?d.cats.slice():d.com.map(c=>[c.item+(Number(c.qtd)>1?' ('+c.qtd+'x)':''),Number(c.valor)||0]).sort((a,b)=>b[1]-a[1]);
   if(lSai.length>10){const resto=lSai.slice(9).reduce((s,x)=>s+x[1],0);lSai=lSai.slice(0,9).concat([['Outros',resto]])}
   const RH=44,secH=n=>96+Math.max(n,1)*RH+20,CH=ano?380:0;
@@ -319,7 +320,7 @@ async function desenharPrest(tipo){
   c.fillStyle='#fff';F(800,58,'c');c.fillText(fit(c,(S.cfg.nome||'Pelada').toUpperCase(),W-2*P-230),P,90);
   F(600,28,'b');c.fillStyle='#d9f0e0';c.fillText('Prestação de contas · '+(ano?d.k:mesNome(d.k).replace(/^./,m=>m.toUpperCase())),P,136);
   let y=HEAD-40;const kw=(W-2*P+32-2*16)/3;
-  [[ano?'Entrou no ano':'Entrou no mês',brl(d.tm+d.te),'#17693a','#e3f3e8','#5b6a60'],[ano?'Saiu no ano':'Saiu no mês',brl(d.tc),'#c93f0c','#fde9e1','#5b6a60'],[ano?'Sobrou no ano':'Sobrou no mês',sinal(d.res),d.res<0?'#ff9a72':'#ffffff','#13201a','#9fb3a6']].forEach(([l,v,fg,bg,lc],k)=>{
+  [[ano?'Entrou no ano':'Entrou no mês',sinal(d.tm+d.te+d.carry),'#17693a','#e3f3e8','#5b6a60'],[ano?'Saiu no ano':'Saiu no mês',brl(d.tc),'#c93f0c','#fde9e1','#5b6a60'],[ano?'Sobrou no ano':'Sobrou no mês',sinal(d.res),d.res<0?'#ff9a72':'#ffffff','#13201a','#9fb3a6']].forEach(([l,v,fg,bg,lc],k)=>{
     const x=P-16+k*(kw+16);c.shadowColor='rgba(0,0,0,.14)';c.shadowBlur=20;c.shadowOffsetY=6;c.fillStyle=bg;rr(c,x,y,kw,KH,20);c.fill();c.shadowColor='transparent';
     F(600,21,'b');c.fillStyle=lc;c.fillText(l,x+22,y+46);F(800,46,'c');c.fillStyle=fg;c.fillText(fit(c,v,kw-40),x+22,y+108)});
   y+=KH+30;
@@ -334,9 +335,9 @@ async function desenharPrest(tipo){
       F(700,18,'c');c.fillStyle='#5b6a60';c.fillText(MES[k],cx,gy+gh+30);c.textAlign='left'}
     y+=CH+30}
   const secao=(titulo,linhas,cor,txtCor,vazio)=>{const h=secH(linhas.length);card(h);F(800,32,'c');c.fillStyle='#13201a';c.fillText(titulo,P+4,y+50);
-    const mx=Math.max(1,...linhas.map(x=>x[1])),lx=P+4,bx=P+380,vx=W-P-4,bwM=vx-bx-170;let yy=y+96;
+    const mx=Math.max(1,...linhas.map(x=>Math.abs(x[1]))),lx=P+4,bx=P+380,vx=W-P-4,bwM=vx-bx-170;let yy=y+96;
     if(!linhas.length){F(500,22,'b');c.fillStyle='#5b6a60';c.fillText(vazio,lx,yy+8)}
-    linhas.forEach(([l,v])=>{F(600,22,'b');c.fillStyle='#13201a';c.fillText(fit(c,l,bx-lx-16),lx,yy+8);c.fillStyle='#eceee8';rr(c,bx,yy-14,bwM,20,10);c.fill();c.fillStyle=cor;rr(c,bx,yy-14,Math.max(8,bwM*v/mx),20,10);c.fill();F(700,26,'c');c.fillStyle=txtCor;c.textAlign='right';c.fillText(brl(v),vx,yy+8);c.textAlign='left';yy+=RH});
+    linhas.forEach(([l,v])=>{F(600,22,'b');c.fillStyle='#13201a';c.fillText(fit(c,l,bx-lx-16),lx,yy+8);c.fillStyle='#eceee8';rr(c,bx,yy-14,bwM,20,10);c.fill();c.fillStyle=cor;rr(c,bx,yy-14,Math.max(8,bwM*Math.abs(v)/mx),20,10);c.fill();F(700,26,'c');c.fillStyle=txtCor;c.textAlign='right';c.fillText(sinal(v),vx,yy+8);c.textAlign='left';yy+=RH});
     y+=h+30};
   secao('De onde veio o dinheiro',lEnt,'#2e9e5b','#17693a','Nenhuma entrada');
   secao(ano?'Para onde foi (por categoria)':'Para onde foi o dinheiro',lSai,'#ff5a1f','#c93f0c',ano?'Nenhuma compra no ano':'Nenhuma compra no mês');
@@ -409,7 +410,7 @@ function vAjustes(){
     <label class="f">Valor da mensalidade em ${S.ano} (R$)<input name="valor" inputmode="decimal" value="${esc(vIn(V()))}" placeholder="0,00"></label>
     <label class="f">Chave Pix para receber<input name="pix" value="${esc(S.cfg.pix)}" maxlength="80" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
     <label class="f">Dia de cobrar (opcional)<select name="diaCobranca"><option value="">Sem aviso</option>${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value="${d}"${Number(S.cfg.diaCobranca)===d?' selected':''}>A partir do dia ${d}</option>`).join('')}</select><small style="display:block;margin-top:4px">A partir desse dia, o Início avisa quem ainda não pagou o mês.</small></label>
-    <label class="f" style="margin-bottom:0">Saldo inicial em caixa (R$)<input name="saldoInicial" inputmode="decimal" value="${esc(vIn(S.cfg.saldoInicial))}" placeholder="0,00"></label></section>
+    <label class="f" style="margin-bottom:0">Saldo inicial em caixa (R$) — sobra do ano anterior<input name="saldoInicial" inputmode="decimal" value="${esc(vIn(S.cfg.saldoInicial))}" placeholder="0,00"></label></section>
   <section class="card"><h2>Mensagem de cobrança</h2>
     <p class="mute" style="margin:0 0 8px">Toque num campo para inserir no texto. Ele é trocado pelo valor certo na hora de enviar.</p>
     <div class="chips" style="margin:0 0 10px">${ph.map(([k,l])=>`<button type="button" class="tag" data-ins="${k}" data-alvo="tpl">${l} <code>${k}</code></button>`).join('')}</div>
