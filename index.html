@@ -106,6 +106,7 @@ main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px)}
 .ext .is{background:light-dark(#fbefc2,#3a3112);color:light-dark(#8a6d00,#e8cf6a)}.ext .is b{font-size:12px;font-family:Barlow;font-weight:600}
 .meses .isx{background:light-dark(#fbefc2,#3a3112)!important;color:light-dark(#8a6d00,#e8cf6a)!important;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.meses .isx small{font-size:10px;font-weight:500}
 .actions .zap{flex:1 1 100%;white-space:nowrap}
+.cxm{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 0 2px;padding-bottom:4px;border-bottom:2px solid var(--line);font-size:15px}.cxm small{color:var(--mute);font-weight:600;white-space:nowrap}.cxseg{margin:0 0 10px}
 .pseg{display:flex;gap:6px;margin:-4px 0 12px}.pseg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}.pseg button[aria-pressed=true]{background:var(--pitch);color:#fff;border-color:var(--pitch)}
 .aviso{border:1.5px solid var(--ball);background:light-dark(#fff4ee,#2a1810)}.avt{display:flex;gap:12px;align-items:center}.avt svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--ballink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.avt b{display:block;font-size:18px}.avt small{color:var(--mute);font-size:14px}
 .busca{position:relative;margin:0 0 6px}.busca svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round}.busca input{width:100%;min-height:46px;padding:10px 12px 10px 40px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
@@ -380,18 +381,41 @@ function vMensal(){
 }
 
 function vCompras(){
-  const i=mesInfo();const it=[...i.ext.map(x=>({...x,k:'e'})),...i.com.map(c=>({...c,k:'c'}))].sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0));
+  const per=S.cxPer||'mes',tp=S.cxTipo||'tudo';
+  const k=per==='ano'?String(S.ano):S.mes,n=k.length,de=x=>(x.data||'').slice(0,n)===k;
+  let it=[...(tp==='sai'?[]:S.ext.filter(de).map(x=>({...x,k:'e'}))),...(tp==='ent'?[]:S.com.filter(de).map(c=>({...c,k:'c'})))]
+    .sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0));
+  const arrec=sum(S.men.filter(m=>(m.mes||'').slice(0,n)===k),'valor');
   const rowB='style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;padding-inline:0"';
-  return mesNav()+`<section class="card"><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-    <div class="kpi"><div class="l">Entradas extras</div><div class="num" style="color:var(--ok)">${brl(i.extras)}</div></div>
-    <div class="kpi"><div class="l">Compras</div><div class="num" style="color:var(--bad)">${brl(i.gasto)}</div></div></div>
-    <p class="mute" style="margin:8px 0 0">Mensalidades do mês: ${brl(i.arrec)} (ficam na aba Mensalidades)</p>
+  const linha=x=>{const nm=normaliza([x.k==='e'?x.descricao:x.item,x.categoria,x.obs,x.forma].filter(Boolean).join(' '));
+    return x.k==='e'
+    ?`<button type="button" class="row" ${rowB} data-cx="e" data-v="${Number(x.valor)||0}" data-nome="${esc(nm)}" data-act="entrada" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.descricao)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}${x.obs?' · '+esc(x.obs):''}</small></div><span class="v in">+${brl(x.valor)}</span></button>`
+    :`<button type="button" class="row" ${rowB} data-cx="c" data-v="${Number(x.valor)||0}" data-nome="${esc(nm)}" data-act="compra" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.item)}</b><small>${Number(x.qtd)>1?esc(x.qtd+' × '+brl(x.unit))+' · ':''}${esc(x.categoria)} · ${esc(dm(x.data))}${x.forma?' · '+esc(x.forma):''}${x.obs?' · '+esc(x.obs):''}</small></div><span class="v out">−${brl(x.valor)}</span></button>`};
+  let lista='';
+  if(per==='ano'){const g={};for(const x of it)(g[(x.data||'').slice(0,7)]=g[(x.data||'').slice(0,7)]||[]).push(x);
+    lista=Object.keys(g).sort().reverse().map(m=>`<div class="cxg"><h4 class="cxm"><span>${esc(mesNome(m))}</span><small></small></h4>${g[m].map(linha).join('')}</div>`).join('');}
+  else lista=it.map(linha).join('');
+  const vazio=tp==='sai'?'Nenhuma compra':tp==='ent'?'Nenhuma entrada extra':'Nada lançado';
+  return `<div class="pseg cxseg"><button type="button" data-act="cxPer" data-v="mes" aria-pressed="${per==='mes'}">Mês</button><button type="button" data-act="cxPer" data-v="ano" aria-pressed="${per==='ano'}">Ano ${S.ano}</button></div>`
+  +(per==='mes'?mesNav():'')
+  +`<section class="card"><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <div class="kpi"><div class="l">Entradas extras</div><div class="num" style="color:var(--ok)" id="cxE">—</div></div>
+    <div class="kpi"><div class="l">Compras</div><div class="num" style="color:var(--bad)" id="cxC">—</div></div></div>
+    <p class="mute" style="margin:8px 0 0">Mensalidades ${per==='ano'?'do ano':'do mês'}: ${brl(arrec)} (ficam na aba Mensalidades)</p>
     <div class="actions"><button type="button" class="btn" style="flex:1;background:var(--ok)" data-act="entrada">+ Entrada</button><button type="button" class="btn" style="flex:1" data-act="compra">+ Compra</button></div>
-    <div class="actions"><button type="button" class="btn plain" style="flex:1" data-act="prestacao">Prestação de contas do mês</button></div></section>
-  <section class="card">${it.length?it.map(x=>x.k==='e'
-    ?`<button type="button" class="row" ${rowB} data-act="entrada" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.descricao)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}${x.obs?' · '+esc(x.obs):''}</small></div><span class="v in">+${brl(x.valor)}</span></button>`
-    :`<button type="button" class="row" ${rowB} data-act="compra" data-id="${esc(x.id)}"><div class="t"><b>${esc(x.item)}</b><small>${Number(x.qtd)>1?esc(x.qtd+' × '+brl(x.unit))+' · ':''}${esc(x.categoria)} · ${esc(dm(x.data))}${x.forma?' · '+esc(x.forma):''}${x.obs?' · '+esc(x.obs):''}</small></div><span class="v out">−${brl(x.valor)}</span></button>`).join(''):'<div class="empty"><b>Nada lançado neste mês</b>Use “+ Entrada” para avulsos, rifas e doações, e “+ Compra” para bola, água, coletes…</div>'}</section>`;
+    <div class="actions"><button type="button" class="btn plain" style="flex:1" data-act="prestacao" data-tipo="${per}">Prestação de contas ${per==='ano'?'do ano':'do mês'}</button></div></section>
+  <section class="card"><h3 style="margin:0 0 10px">Consultar lançamentos</h3>
+    <div class="pseg"><button type="button" data-act="cxTipo" data-v="tudo" aria-pressed="${tp==='tudo'}">Tudo</button><button type="button" data-act="cxTipo" data-v="sai" aria-pressed="${tp==='sai'}">Saídas</button><button type="button" data-act="cxTipo" data-v="ent" aria-pressed="${tp==='ent'}">Entradas</button></div>
+    <div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="buscaCx" placeholder="Buscar item ou categoria" aria-label="Buscar item ou categoria" autocomplete="off" value="${esc(S.cxQ||'')}"></div>
+    <p class="mute" id="cxRes" style="margin:6px 0 4px;font-size:14px"></p>
+    ${it.length?lista+'<p class="mute" id="cxNada" hidden style="margin:8px 0">Nada encontrado com essa busca.</p>':`<div class="empty">${vazio} ${per==='ano'?'em '+S.ano:'neste mês'}.</div>`}</section>`;
 }
+function filtraCx(){const inp=$('buscaCx');if(!inp)return;const q=normaliza(inp.value.trim());S.cxQ=inp.value;let ne=0,nc=0,ve=0,vc=0;
+  document.querySelectorAll('[data-cx]').forEach(r=>{const ok=!q||r.dataset.nome.includes(q);r.style.display=ok?'':'none';if(ok){const v=+r.dataset.v||0;if(r.dataset.cx==='e'){ne++;ve+=v}else{nc++;vc+=v}}});
+  document.querySelectorAll('.cxg').forEach(g=>{let t=0,c=0;g.querySelectorAll('[data-cx]').forEach(r=>{if(r.style.display!=='none'){c++;const v=+r.dataset.v||0;t+=r.dataset.cx==='e'?v:-v}});g.style.display=c?'':'none';const sm=g.querySelector('.cxm small');if(sm)sm.textContent=(t<0?'−':'+')+brl(Math.abs(t))});
+  const tp=S.cxTipo||'tudo';$('cxE').textContent=tp==='sai'?'—':brl(ve);$('cxC').textContent=tp==='ent'?'—':brl(vc);
+  const n=ne+nc,res=$('cxRes');if(res)res.textContent=n?`${n} lançamento${n>1?'s':''}${q?' encontrado'+(n>1?'s':''):''}${tp==='tudo'&&ne&&nc?' · saldo '+(ve-vc<0?'−':'+')+brl(Math.abs(ve-vc)):''}`:'';
+  const nd=$('cxNada');if(nd)nd.hidden=n>0}
 
 function vElenco(){
   const js=[...S.jog].sort(byNome),at=js.filter(j=>j.ativo!==false).length;
@@ -447,6 +471,7 @@ function render(){
   if(S.tab==='ajustes'&&S.sujo){const b=$('accBox');if(b)b.innerHTML=accHTML();return}
   $('view').innerHTML={inicio:vInicio,mensal:vMensal,compras:vCompras,elenco:vElenco,ajustes:vAjustes}[S.tab]();
   if(S.tab==='ajustes')prev();
+  if(S.tab==='compras')filtraCx();
 }
 
 let tt,undoFn=null;
@@ -624,6 +649,8 @@ document.addEventListener('click',async e=>{
   else if(k==='compra')abrirCompra(a.dataset.id);
   else if(k==='entrada')abrirEntrada(a.dataset.id);
   else if(k==='prestacao')abrirPrestacao(a.dataset.tipo);
+  else if(k==='cxPer'){S.cxPer=a.dataset.v;render()}
+  else if(k==='cxTipo'){S.cxTipo=a.dataset.v;render()}
   else if(k==='prestImagem')gerarPrestImagem();
   else if(k==='prestShare'){if(S.prestBlob)compartilharBlob(S.prestBlob,`prestacao-${S.prestTipo==='ano'?S.ano:S.mes}.png`,'Prestação de contas')}
   else if(k==='copiarPrest'){try{await navigator.clipboard.writeText(prestTxt(S.prestTipo));toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar. Toque e segure no texto.')}}
@@ -635,7 +662,7 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(txt);toast('Cobrança copiada. É só colar no grupo.')}catch{sheet(`<h3>Cobrança</h3><p class="mute">Copie o texto abaixo:</p><textarea readonly style="width:100%;min-height:120px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px">${esc(txt)}</textarea><div class="actions"><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}}
 });
 for(const ev of ['keyup','click','select'])document.addEventListener(ev,e=>{if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd]});
-document.addEventListener('input',e=>{if(e.target.id==='busca'){const q=normaliza(e.target.value.trim());let n=0;document.querySelectorAll('[data-nome]').forEach(r=>{const ok=!q||r.dataset.nome.includes(q);r.style.display=ok?'':'none';if(ok)n++});const nd=$('buscaNada');if(nd)nd.hidden=n>0;return}if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd];if(e.target.closest('#fCfg')){S.sujo=true;prev()}});
+document.addEventListener('input',e=>{if(e.target.id==='buscaCx'){filtraCx();return}if(e.target.id==='busca'){const q=normaliza(e.target.value.trim());let n=0;document.querySelectorAll('[data-nome]').forEach(r=>{const ok=!q||r.dataset.nome.includes(q);r.style.display=ok?'':'none';if(ok)n++});const nd=$('buscaNada');if(nd)nd.hidden=n>0;return}if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd];if(e.target.closest('#fCfg')){S.sujo=true;prev()}});
 document.addEventListener('change',e=>{if(e.target.id==='selAno'){const v=e.target.value;if(v==='novo'){e.target.value=String(S.ano);abrirAno()}else setAno(+v)}});
 document.addEventListener('submit',async e=>{
   if(e.target.id==='fJog'){e.preventDefault();const i=e.target.nome;const nome=i.value.trim();if(!nome)return;
