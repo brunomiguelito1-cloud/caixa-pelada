@@ -290,14 +290,16 @@ function prestTxt(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),a
   const L=[`⚽ *${S.cfg.nome||'Pelada'}*`,`📊 Prestação de contas — ${ano?d.k:mesNome(d.k)}`,'',`💰 *${ano?'Entrou no ano':'Entradas'}: ${sinal(d.tm+d.te+d.carry)}*`,...(ano&&d.carry?[`• Saldo de ${d.anoAnt}: ${sinal(d.carry)}`]:[]),`• Mensalidades: ${brl(d.tm)}${!ano&&d.pessoas?` (${d.pessoas} ${d.pessoas===1?'pessoa':'pessoas'})`:''}`];
   if(ano){if(d.te)L.push(`• Outras entradas: ${brl(d.te)}`)}else d.ext.forEach(x=>L.push(`• ${x.descricao}: ${brl(x.valor)}`));
   L.push('',`🛒 *${ano?'Saiu no ano':'Saídas'}: ${brl(d.tc)}*`);
-  if(ano){if(d.cats.length)d.cats.forEach(([g,v])=>L.push(`• ${g}: ${brl(v)}`));else L.push('• Nenhuma compra no ano')}
-  else if(d.com.length)d.com.forEach(c=>L.push(`• ${c.item}${Number(c.qtd)>1?' ('+c.qtd+'x)':''}: ${brl(c.valor)}`));else L.push('• Nenhuma compra no mês');
+  const lc=c=>`• ${dm(c.data)} — ${c.item}${Number(c.qtd)>1?' ('+c.qtd+'x)':''}: ${brl(c.valor)}`;
+  if(!d.com.length)L.push(ano?'• Nenhuma compra no ano':'• Nenhuma compra no mês');
+  else if(ano){let m='';d.com.forEach(c=>{const k=(c.data||'').slice(0,7);if(k!==m){m=k;const t=sum(d.com.filter(x=>(x.data||'').slice(0,7)===k),'valor');L.push(`_${mesNome(k).replace(/^./,x=>x.toUpperCase())} (${brl(t)})_`)}L.push(lc(c))})}
+  else d.com.forEach(c=>L.push(lc(c)));
   L.push('',`📈 *${ano?'Sobrou no ano':'Resultado do mês'}: ${sinal(d.res)}*`,`🏦 Saldo em caixa hoje: ${brl(totals().saldo)}`);return L.join('\n')}
 function abrirPrestacao(tipo){tipo=tipo||'mes';S.prestTipo=tipo;S.prestBlob=null;const txt=prestTxt(tipo);
   sheet(`<h3>Prestação de contas</h3><div class="pseg"><button type="button" data-act="prestacao" data-tipo="mes" aria-pressed="${tipo==='mes'}">Mês · ${esc(mesNome(S.mes).split(' ')[0])}</button><button type="button" data-act="prestacao" data-tipo="ano" aria-pressed="${tipo==='ano'}">Ano · ${esc(S.ano)}</button></div>
   <div id="prestBox"><pre class="prev">${esc(txt)}</pre></div>
   <p class="mute" style="margin:8px 0 0;font-size:13px">Conta pelo dia em que o dinheiro entrou ou saiu.</p>
-  <div class="actions"><button type="button" class="btn" id="prestImg" style="flex:1 1 100%" data-act="prestImagem">Gerar imagem com gráfico</button><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener">Enviar texto no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarPrest">Copiar texto</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
+  <div class="actions"><button type="button" class="btn" id="prestImg" style="flex:1 1 100%" data-act="prestImagem">Gerar imagem</button><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(txt))}" target="_blank" rel="noopener">Enviar texto no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarPrest">Copiar texto</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
 async function compartilharBlob(blob,nome,titulo){
   try{const file=new File([blob],nome,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:titulo});return}}catch(err){if(err&&err.name==='AbortError')return}
   try{const u=URL.createObjectURL(blob);const l=document.createElement('a');l.href=u;l.download=nome;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Imagem salva. Agora é só mandar no grupo.')}catch{toast('Toque e segure na imagem para salvar.')}}
@@ -309,39 +311,40 @@ async function desenharPrest(tipo){
   try{await Promise.all(['800 60px "Barlow Condensed"','700 20px "Barlow Condensed"','600 20px Barlow','400 20px Barlow'].map(f=>document.fonts.load(f)))}catch{}
   const d=prestDados(tipo),ano=tipo==='ano',W=1080,P=40,HEAD=230,KH=150;
   const lEnt=ano?[...(d.carry?[[`Saldo de ${d.anoAnt}`,d.carry]]:[]),['Mensalidades',d.tm],...(d.te?[['Outras entradas',d.te]]:[])]:[[`Mensalidades${d.pessoas?' ('+d.pessoas+(d.pessoas===1?' pessoa)':' pessoas)'):''}`,d.tm],...d.ext.map(x=>[x.descricao,Number(x.valor)||0])];
-  let lSai=ano?d.cats.slice():d.com.map(c=>[c.item+(Number(c.qtd)>1?' ('+c.qtd+'x)':''),Number(c.valor)||0]).sort((a,b)=>b[1]-a[1]);
-  if(lSai.length>10){const resto=lSai.slice(9).reduce((s,x)=>s+x[1],0);lSai=lSai.slice(0,9).concat([['Outros',resto]])}
-  const RH=44,secH=n=>96+Math.max(n,1)*RH+20,CH=ano?380:0;
-  const H=HEAD-40+KH+30+(ano?CH+30:0)+secH(lEnt.length)+30+secH(lSai.length)+30+120+70;
+  const lE=lEnt.map(([l,v])=>({l,v}));
+  const cap=t=>t.replace(/^./,m=>m.toUpperCase());let lS=[];
+  if(ano){let m='';for(const x of d.com){const k=(x.data||'').slice(0,7);if(k!==m){m=k;lS.push({h:cap(mesNome(k)),v:sum(d.com.filter(z=>(z.data||'').slice(0,7)===k),'valor')})}lS.push({d:dm(x.data),l:x.item+(Number(x.qtd)>1?' ('+x.qtd+'x)':''),v:Number(x.valor)||0})}}
+  else lS=d.com.map(x=>({d:dm(x.data),l:x.item+(Number(x.qtd)>1?' ('+x.qtd+'x)':''),v:Number(x.valor)||0}));
+  const RH=50,HH=58,secH=L=>96+(L.length?L.reduce((t,r)=>t+(r.h?HH:RH),0):RH)+16;
+  const H=HEAD-40+KH+30+secH(lE)+30+secH(lS)+30+120+70;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const F=(w,s,f)=>c.font=`${w} ${s}px ${f==='c'?'"Barlow Condensed"':'Barlow'},sans-serif`;c.textBaseline='alphabetic';
   c.fillStyle='#eef1ea';c.fillRect(0,0,W,H);
   for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?'#1f7a44':'#1a6d3c';c.fillRect(x,0,80,HEAD)}
   c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=3;c.beginPath();c.arc(W-150,HEAD/2-20,66,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(W-150,0);c.lineTo(W-150,HEAD);c.stroke();
   c.fillStyle='#fff';F(800,58,'c');c.fillText(fit(c,(S.cfg.nome||'Pelada').toUpperCase(),W-2*P-230),P,90);
-  F(600,28,'b');c.fillStyle='#d9f0e0';c.fillText('Prestação de contas · '+(ano?d.k:mesNome(d.k).replace(/^./,m=>m.toUpperCase())),P,136);
+  F(600,28,'b');c.fillStyle='#d9f0e0';c.fillText('Prestação de contas · '+(ano?d.k:cap(mesNome(d.k))),P,136);
   let y=HEAD-40;const kw=(W-2*P+32-2*16)/3;
   [[ano?'Entrou no ano':'Entrou no mês',sinal(d.tm+d.te+d.carry),'#17693a','#e3f3e8','#5b6a60'],[ano?'Saiu no ano':'Saiu no mês',brl(d.tc),'#c93f0c','#fde9e1','#5b6a60'],[ano?'Sobrou no ano':'Sobrou no mês',sinal(d.res),d.res<0?'#ff9a72':'#ffffff','#13201a','#9fb3a6']].forEach(([l,v,fg,bg,lc],k)=>{
     const x=P-16+k*(kw+16);c.shadowColor='rgba(0,0,0,.14)';c.shadowBlur=20;c.shadowOffsetY=6;c.fillStyle=bg;rr(c,x,y,kw,KH,20);c.fill();c.shadowColor='transparent';
     F(600,21,'b');c.fillStyle=lc;c.fillText(l,x+22,y+46);F(800,46,'c');c.fillStyle=fg;c.fillText(fit(c,v,kw-40),x+22,y+108)});
   y+=KH+30;
   const card=(h)=>{c.fillStyle='#fff';rr(c,P-16,y,W-2*P+32,h,20);c.fill()};
-  if(ano){card(CH);F(800,32,'c');c.fillStyle='#13201a';c.fillText('Entradas x saídas por mês',P+4,y+50);
-    F(600,18,'b');c.fillStyle='#2e9e5b';rr(c,W-P-290,y+32,16,16,4);c.fill();c.fillStyle='#5b6a60';c.fillText('Entradas',W-P-266,y+47);c.fillStyle='#ff5a1f';rr(c,W-P-150,y+32,16,16,4);c.fill();c.fillStyle='#5b6a60';c.fillText('Saídas',W-P-126,y+47);
-    const gx=P+4,gw=W-2*P-8,gy=y+92,gh=CH-150,mx=Math.max(1,...d.ent,...d.sai),sw=gw/12,bw=Math.min(22,sw/2-6);
-    c.strokeStyle='#e1e6dd';c.lineWidth=1;for(let q=0;q<=2;q++){const ly=gy+gh-gh*q/2;c.beginPath();c.moveTo(gx,ly);c.lineTo(gx+gw,ly);c.stroke()}
-    for(let k=0;k<12;k++){const cx=gx+k*sw+sw/2,he=gh*d.ent[k]/mx,hs=gh*d.sai[k]/mx;
-      if(he>0){c.fillStyle='#2e9e5b';rr(c,cx-bw-2,gy+gh-he,bw,he,he>8?6:1);c.fill()}if(hs>0){c.fillStyle='#ff5a1f';rr(c,cx+2,gy+gh-hs,bw,hs,hs>8?6:1);c.fill()}
-      F(700,15,'c');c.textAlign='center';if(d.ent[k]){c.fillStyle='#17693a';c.fillText(nfmt(Math.round(d.ent[k])),cx-bw/2-2,gy+gh-he-8)}if(d.sai[k]){c.fillStyle='#c93f0c';c.fillText(nfmt(Math.round(d.sai[k])),cx+bw/2+2,gy+gh-hs-8-(d.ent[k]&&Math.abs(he-hs)<18?16:0))}
-      F(700,18,'c');c.fillStyle='#5b6a60';c.fillText(MES[k],cx,gy+gh+30);c.textAlign='left'}
-    y+=CH+30}
-  const secao=(titulo,linhas,cor,txtCor,vazio)=>{const h=secH(linhas.length);card(h);F(800,32,'c');c.fillStyle='#13201a';c.fillText(titulo,P+4,y+50);
-    const mx=Math.max(1,...linhas.map(x=>Math.abs(x[1]))),lx=P+4,bx=P+380,vx=W-P-4,bwM=vx-bx-170;let yy=y+96;
-    if(!linhas.length){F(500,22,'b');c.fillStyle='#5b6a60';c.fillText(vazio,lx,yy+8)}
-    linhas.forEach(([l,v])=>{F(600,22,'b');c.fillStyle='#13201a';c.fillText(fit(c,l,bx-lx-16),lx,yy+8);c.fillStyle='#eceee8';rr(c,bx,yy-14,bwM,20,10);c.fill();c.fillStyle=cor;rr(c,bx,yy-14,Math.max(8,bwM*Math.abs(v)/mx),20,10);c.fill();F(700,26,'c');c.fillStyle=txtCor;c.textAlign='right';c.fillText(sinal(v),vx,yy+8);c.textAlign='left';yy+=RH});
+  const secao=(titulo,linhas,txtCor,vazio,total)=>{const h=secH(linhas);card(h);F(800,32,'c');c.fillStyle='#13201a';c.fillText(titulo,P+4,y+50);
+    const lx=P+4,vx=W-P-4;if(total!=null){F(800,32,'c');c.fillStyle=txtCor;c.textAlign='right';c.fillText(total,vx,y+50);c.textAlign='left'}
+    let yy=y+80;
+    if(!linhas.length){F(500,22,'b');c.fillStyle='#5b6a60';c.fillText(vazio,lx,yy+32)}
+    linhas.forEach((r,i)=>{
+      if(r.h){c.fillStyle='#eef1ea';rr(c,lx-8,yy+12,vx-lx+16,HH-16,10);c.fill();F(800,24,'c');c.fillStyle='#1a6d3c';c.fillText(r.h.toUpperCase(),lx+6,yy+HH/2+12);c.textAlign='right';c.fillText(brl(r.v),vx-6,yy+HH/2+12);c.textAlign='left';yy+=HH;return}
+      const nx=r.d?lx+92:lx;if(r.d){F(700,22,'c');c.fillStyle='#7a877e';c.fillText(r.d,lx,yy+34)}
+      F(700,26,'c');const vt=sinal(r.v),vw=c.measureText(vt).width;
+      F(600,23,'b');c.fillStyle='#13201a';c.fillText(fit(c,r.l,vx-nx-vw-24),nx,yy+34);
+      F(700,26,'c');c.fillStyle=txtCor;c.textAlign='right';c.fillText(vt,vx,yy+34);c.textAlign='left';
+      const nxt=linhas[i+1];if(nxt&&!nxt.h){c.strokeStyle='#edf0ea';c.lineWidth=1;c.beginPath();c.moveTo(lx,yy+RH);c.lineTo(vx,yy+RH);c.stroke()}
+      yy+=RH});
     y+=h+30};
-  secao('De onde veio o dinheiro',lEnt,'#2e9e5b','#17693a','Nenhuma entrada');
-  secao(ano?'Para onde foi (por categoria)':'Para onde foi o dinheiro',lSai,'#ff5a1f','#c93f0c',ano?'Nenhuma compra no ano':'Nenhuma compra no mês');
+  secao('De onde veio o dinheiro',lE,'#17693a','Nenhuma entrada',null);
+  secao(ano?'O que foi comprado no ano':'O que foi comprado',lS,'#c93f0c',ano?'Nenhuma compra no ano':'Nenhuma compra no mês',brl(d.tc));
   c.fillStyle='#1a6d3c';rr(c,P-16,y,W-2*P+32,120,20);c.fill();F(600,24,'b');c.fillStyle='#d9f0e0';c.fillText('Saldo em caixa hoje',P+8,y+50);F(800,54,'c');c.fillStyle='#fff';c.textAlign='right';c.fillText(brl(totals().saldo),W-P-8,y+80);c.textAlign='left';
   F(500,18,'b');c.fillStyle='#5b6a60';const dt=new Date();c.fillText(`Gerado em ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} · conta pelo dia em que o dinheiro entrou ou saiu`,P,H-30);
   return cv}
