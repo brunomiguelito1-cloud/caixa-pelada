@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Caixa da Pelada</title>
 <meta name="theme-color" content="#1a6d3c">
+<script>try{var _c=localStorage.getItem("cp_cor"),_m=localStorage.getItem("cp_modo");if(_c&&_c!=="verde")document.documentElement.dataset.cor=_c;if(_m==="light"||_m==="dark")document.documentElement.dataset.theme=_m}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -21,6 +22,12 @@
    LAYOUT: coluna única de app (máx. 640px), placar fixo no topo, abas embaixo. */
 :root{color-scheme:light dark;--bg:light-dark(#f2f4ee,#0b130e);--card:light-dark(#fff,#142019);--ink:light-dark(#13201a,#e8efe9);--mute:light-dark(#5b6a60,#98aa9e);--line:light-dark(#e1e6dd,#23332a);--pitch:light-dark(#1a6d3c,#0f3f24);--pitch2:light-dark(#1f7a44,#13492a);--ball:#ff5a1f;--ballink:light-dark(#c93f0c,#ff8a5c);--ok:light-dark(#17693a,#62d08c);--okbg:light-dark(#e3f3e8,#173a25);--bad:light-dark(#b8341a,#ff8b6e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-cor=azul]{--pitch:light-dark(#1d4f91,#10284d);--pitch2:light-dark(#235a9f,#15315c);--ball:#f26b1d;--ballink:light-dark(#c2410c,#ff9a5c);--navon:#8db8ff}
+:root[data-cor=vermelho]{--pitch:light-dark(#a3161c,#4a0c0f);--pitch2:light-dark(#b51d24,#581014);--ball:#1f2328;--ballink:light-dark(#1f2328,#e6e6e6);--navon:#ff8a8a}
+:root[data-cor=preto]{--pitch:light-dark(#17191c,#0c0d0f);--pitch2:light-dark(#24272c,#181a1e);--ball:#b8860b;--ballink:light-dark(#8a6508,#e2c15a);--navon:#e2c15a}
+:root[data-cor=roxo]{--pitch:light-dark(#5b2a86,#2c1442);--pitch2:light-dark(#68339a,#351a4f);--ball:#e8590c;--ballink:light-dark(#c2410c,#ff9a5c);--navon:#c9a0ff}
+:root[data-cor=laranja]{--pitch:light-dark(#c2410c,#5a1f06);--pitch2:light-dark(#d14d14,#692609);--ball:#1d4f91;--ballink:light-dark(#1d4f91,#8db8ff);--navon:#ffad7a}
+.temas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 12px}.temas button{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:13px;min-width:0}.temas button i{display:block;height:34px;border-radius:8px;position:relative;overflow:hidden}.temas button i b{position:absolute;right:6px;bottom:6px;width:14px;height:14px;border-radius:50%;border:2px solid #fff}.temas button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}.temas span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
@@ -165,8 +172,8 @@ nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:re
 nav.tabs button{min-height:64px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--mute)}
 nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button[aria-current=page]{color:var(--pitch);font-weight:600}
-:root[data-theme=dark] nav.tabs button[aria-current=page]{color:#62d08c}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) nav.tabs button[aria-current=page]{color:#62d08c}}
+:root[data-theme=dark] nav.tabs button[aria-current=page]{color:var(--navon,#62d08c)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) nav.tabs button[aria-current=page]{color:var(--navon,#62d08c)}}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
 .ov.on{display:flex}
 .sheet{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
@@ -204,6 +211,17 @@ nav.tabs button[aria-current=page]{color:var(--pitch);font-weight:600}
 <div class="toast" id="toast" role="status"><span id="toastMsg"></span><button type="button" id="toastBtn">Desfazer</button></div>
 
 <script>
+
+const TEMAS={verde:{n:'Verde',p1:'#1a6d3c',p2:'#1f7a44',b:'#ff5a1f'},azul:{n:'Azul',p1:'#1d4f91',p2:'#235a9f',b:'#f26b1d'},vermelho:{n:'Vermelho',p1:'#a3161c',p2:'#b51d24',b:'#1f2328'},preto:{n:'Preto',p1:'#17191c',p2:'#24272c',b:'#b8860b'},roxo:{n:'Roxo',p1:'#5b2a86',p2:'#68339a',b:'#e8590c'},laranja:{n:'Laranja',p1:'#c2410c',p2:'#d14d14',b:'#1d4f91'}};
+const lsG=k=>{try{return localStorage.getItem(k)}catch{return null}},lsS=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const corAtual=()=>TEMAS[lsG('cp_cor')]?lsG('cp_cor'):'verde',T=()=>TEMAS[corAtual()];
+function aplicaTema(){const r=document.documentElement,c=corAtual(),m=lsG('cp_modo');if(c==='verde')delete r.dataset.cor;else r.dataset.cor=c;
+  if(m==='light'||m==='dark')r.dataset.theme=m;else delete r.dataset.theme;
+  const escuro=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=escuro?getComputedStyle(r).getPropertyValue('--pitch').trim()||T().p1:T().p1}
+aplicaTema();
+const temaHTML=()=>{const c=corAtual(),m=lsG('cp_modo')||'auto';return `<section class="card"><h2>Aparência</h2><p class="mute" style="margin:0 0 8px">Vale só para este aparelho. As imagens geradas também saem nessa cor. Auto segue o modo claro/escuro do celular.</p>
+  <div class="temas">${Object.entries(TEMAS).map(([k,t])=>`<button type="button" data-act="cor" data-v="${k}" aria-pressed="${k===c}"><i style="background:repeating-linear-gradient(90deg,${t.p1} 0 14px,${t.p2} 14px 28px)"><b style="background:${t.b}"></b></i><span>${t.n}</span></button>`).join('')}</div>
+  <div class="pseg" style="margin:0">${[['auto','Auto'],['light','Claro'],['dark','Escuro']].map(([k,n])=>`<button type="button" data-act="modo" data-v="${k}" aria-pressed="${k===m}">${n}</button>`).join('')}</div></section>`};
 {
 const CATS=['Bola','Coletes e uniformes','Água e bebidas','Aluguel da quadra','Arbitragem','Primeiros socorros','Confraternização','Outros'];
 const FORMAS=['Pix','Dinheiro','Transferência'];
@@ -316,7 +334,7 @@ async function desenharInad(){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const F=(w,s,f)=>c.font=`${w} ${s}px ${f==='c'?'"Barlow Condensed"':'Barlow'},sans-serif`;c.textBaseline='alphabetic';
   c.fillStyle='#eef1ea';c.fillRect(0,0,W,H);
-  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?'#1f7a44':'#1a6d3c';c.fillRect(x,0,80,HEAD)}
+  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?T().p2:T().p1;c.fillRect(x,0,80,HEAD)}
   c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=3;c.beginPath();c.arc(W-150,HEAD/2-20,66,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(W-150,0);c.lineTo(W-150,HEAD);c.stroke();
   c.fillStyle='#fff';F(800,58,'c');c.fillText(fit(c,(S.cfg.nome||'Pelada').toUpperCase(),W-2*P-230),P,90);
   F(600,28,'b');c.fillStyle='#d9f0e0';const dt=new Date();c.fillText(`Situação das mensalidades · ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`,P,136);
@@ -338,7 +356,7 @@ async function desenharInad(){
     if(i<d.L.length-1){c.strokeStyle='#edf0ea';c.lineWidth=1;c.beginPath();c.moveTo(lx,yy+RH);c.lineTo(vx,yy+RH);c.stroke()}
     yy+=RH});
   y+=secH+30;
-  c.fillStyle='#1a6d3c';rr(c,P-16,y,W-2*P+32,REG,20);c.fill();
+  c.fillStyle=T().p1;rr(c,P-16,y,W-2*P+32,REG,20);c.fill();
   F(800,30,'c');c.fillStyle='#fff';c.fillText(`REGRA: PRAZO ATÉ O DIA ${d.lim} DE CADA MÊS`,P+8,y+50);
   F(500,22,'b');c.fillStyle='#d9f0e0';c.fillText('Quem não estiver em dia joga como reserva, mesmo sendo titular.',P+8,y+88);
   c.fillText(fit(c,'Pagou, volta a concorrer à vaga normalmente.'+(S.cfg.pix?' Pix: '+S.cfg.pix:''),W-2*P-16),P+8,y+120);
@@ -389,7 +407,7 @@ async function desenharPrest(tipo){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const F=(w,s,f)=>c.font=`${w} ${s}px ${f==='c'?'"Barlow Condensed"':'Barlow'},sans-serif`;c.textBaseline='alphabetic';
   c.fillStyle='#eef1ea';c.fillRect(0,0,W,H);
-  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?'#1f7a44':'#1a6d3c';c.fillRect(x,0,80,HEAD)}
+  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?T().p2:T().p1;c.fillRect(x,0,80,HEAD)}
   c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=3;c.beginPath();c.arc(W-150,HEAD/2-20,66,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(W-150,0);c.lineTo(W-150,HEAD);c.stroke();
   c.fillStyle='#fff';F(800,58,'c');c.fillText(fit(c,(S.cfg.nome||'Pelada').toUpperCase(),W-2*P-230),P,90);
   F(600,28,'b');c.fillStyle='#d9f0e0';c.fillText('Prestação de contas · '+(ano?d.k:cap(mesNome(d.k))),P,136);
@@ -404,7 +422,7 @@ async function desenharPrest(tipo){
     let yy=y+80;
     if(!linhas.length){F(500,22,'b');c.fillStyle='#5b6a60';c.fillText(vazio,lx,yy+32)}
     linhas.forEach((r,i)=>{
-      if(r.h){c.fillStyle='#eef1ea';rr(c,lx-8,yy+12,vx-lx+16,HH-16,10);c.fill();F(800,24,'c');c.fillStyle='#1a6d3c';c.fillText(r.h.toUpperCase(),lx+6,yy+HH/2+12);c.textAlign='right';c.fillText(brl(r.v),vx-6,yy+HH/2+12);c.textAlign='left';yy+=HH;return}
+      if(r.h){c.fillStyle='#eef1ea';rr(c,lx-8,yy+12,vx-lx+16,HH-16,10);c.fill();F(800,24,'c');c.fillStyle=T().p1;c.fillText(r.h.toUpperCase(),lx+6,yy+HH/2+12);c.textAlign='right';c.fillText(brl(r.v),vx-6,yy+HH/2+12);c.textAlign='left';yy+=HH;return}
       const nx=r.d?lx+92:lx;if(r.d){F(700,22,'c');c.fillStyle='#7a877e';c.fillText(r.d,lx,yy+34)}
       F(700,26,'c');const vt=sinal(r.v),vw=c.measureText(vt).width;
       F(600,23,'b');c.fillStyle='#13201a';c.fillText(fit(c,r.l,vx-nx-vw-24),nx,yy+34);
@@ -414,7 +432,7 @@ async function desenharPrest(tipo){
     y+=h+30};
   secao('De onde veio o dinheiro',lE,'#17693a','Nenhuma entrada',null);
   secao(ano?'O que foi comprado no ano':'O que foi comprado',lS,'#c93f0c',ano?'Nenhuma compra no ano':'Nenhuma compra no mês',brl(d.tc));
-  c.fillStyle='#1a6d3c';rr(c,P-16,y,W-2*P+32,120,20);c.fill();F(600,24,'b');c.fillStyle='#d9f0e0';c.fillText('Saldo em caixa hoje',P+8,y+50);F(800,54,'c');c.fillStyle='#fff';c.textAlign='right';c.fillText(brl(totals().saldo),W-P-8,y+80);c.textAlign='left';
+  c.fillStyle=T().p1;rr(c,P-16,y,W-2*P+32,120,20);c.fill();F(600,24,'b');c.fillStyle='#d9f0e0';c.fillText('Saldo em caixa hoje',P+8,y+50);F(800,54,'c');c.fillStyle='#fff';c.textAlign='right';c.fillText(brl(totals().saldo),W-P-8,y+80);c.textAlign='left';
   F(500,18,'b');c.fillStyle='#5b6a60';const dt=new Date();c.fillText(`Gerado em ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} · conta pelo dia em que o dinheiro entrou ou saiu`,P,H-30);
   return cv}
 function vInicio(){
@@ -501,7 +519,7 @@ function vElenco(){
 function vAjustes(){
   const ph=[['{nome}','Nome'],['{valor}','Valor'],['{pix}','Pix'],['{mes}','Mês'],['{lista}','Quem deve'],['{quantidade}','Quantos devem']];
   const ph2=[['{jogador}','Jogador'],['{meses}','Meses em aberto'],['{quantidade}','Quantos meses'],['{total}','Total devido'],['{valor}','Valor do mês'],['{pix}','Pix'],['{nome}','Nome da pelada']];
-  return `<h2 style="font-size:30px;margin:4px 0 14px">Ajustes</h2><form id="fCfg">
+  return `<h2 style="font-size:30px;margin:4px 0 14px">Ajustes</h2>${temaHTML()}<form id="fCfg">
   <section class="card"><h2>Pelada</h2>
     <label class="f">Nome da pelada<input name="nome" value="${esc(S.cfg.nome)}" maxlength="40" placeholder="Ex.: Pelada Serra Verde"></label>
     <label class="f">Valor da mensalidade em ${S.ano} (R$)<input name="valor" inputmode="decimal" value="${esc(vIn(V()))}" placeholder="0,00"></label>
@@ -727,6 +745,7 @@ document.addEventListener('click',async e=>{
   else if(k==='cxTipo'){S.cxTipo=a.dataset.v;render()}
   else if(k==='prestImagem')gerarPrestImagem();
   else if(k==='inad')abrirInad();
+  else if(k==='cor'||k==='modo'){lsS(k==='cor'?'cp_cor':'cp_modo',a.dataset.v);aplicaTema();a.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===a)))}
   else if(k==='inadImagem')gerarInadImagem();
   else if(k==='inadShare'){if(S.inadBlob)compartilharBlob(S.inadBlob,`inadimplentes-${hoje()}.png`,'Inadimplentes',inadCurto())}
   else if(k==='copiarInad'){try{await navigator.clipboard.writeText(inadTxt());toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar.')}}
@@ -772,7 +791,7 @@ async function desenhar(ano){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const F=(w,s,f)=>c.font=`${w} ${s}px ${f==='c'?'"Barlow Condensed"':'Barlow'},sans-serif`;
   c.fillStyle='#eef1ea';c.fillRect(0,0,W,H);
-  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?'#1f7a44':'#1a6d3c';c.fillRect(x,0,80,HEAD)}
+  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?T().p2:T().p1;c.fillRect(x,0,80,HEAD)}
   c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=3;c.beginPath();c.moveTo(W-180,0);c.lineTo(W-180,HEAD);c.stroke();c.beginPath();c.arc(W-180,HEAD/2-20,72,0,Math.PI*2);c.stroke();
   c.strokeRect(W-58,40,70,HEAD-120);
   c.fillStyle='#fff';c.beginPath();c.arc(W-180,HEAD/2-20,26,0,Math.PI*2);c.fill();
@@ -799,7 +818,7 @@ async function desenhar(ano){
       c.fillStyle=pago?'#2e9e5b':is?'#fbefc2':deve?'#f8d4ca':'#eceee8';rr(c,x+5,yy+7,CW-10,RH-14,8);c.fill();
       F(700,19,'c');c.textAlign='center';if(pago){c.fillStyle='#fff';c.fillText(nfmt(pv[k]),x+CW/2,yy+RH/2+1)}else if(is){c.fillStyle='#a8841a';F(700,11,'c');c.fillText('ISENTO',x+CW/2,yy+RH/2+1)}else if(deve){c.fillStyle='#b8341a';c.fillText('–',x+CW/2,yy+RH/2+1)}c.textAlign='left'}
     const t=pv.reduce((a,b)=>a+b,0);F(700,21,'c');c.textAlign='right';c.fillStyle=t?'#13201a':(j.goleiro?'#7a5a00':'#b8341a');c.fillText(j.goleiro&&!t?'—':brl(t),XT+TW-8,yy+RH/2+1);c.textAlign='left'});
-  y+=rows*RH;c.fillStyle='#1a6d3c';rr(c,P-16,y+6,W-2*P+32,58,14);c.fill();
+  y+=rows*RH;c.fillStyle=T().p1;rr(c,P-16,y+6,W-2*P+32,58,14);c.fill();
   F(700,20,'c');c.fillStyle='#d9f0e0';c.fillText('MENSALIDADES',X0+8,y+35);c.textAlign='center';
   grade.forEach((v,k)=>{F(700,v>=1000?14:17,'c');c.fillStyle='#fff';c.fillText(v?nfmt(Math.round(v)):'·',XM+k*CW+CW/2,y+35)});
   c.textAlign='right';F(800,26,'c');c.fillStyle='#fff';c.fillText(brl(grade.reduce((a,b)=>a+b,0)),XT+TW-8,y+36);c.textAlign='left';
