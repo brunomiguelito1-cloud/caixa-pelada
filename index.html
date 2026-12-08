@@ -279,6 +279,71 @@ const zap=()=>`<a class="btn zap" href="${esc('https://wa.me/?text='+encodeURICo
 const qBtn=()=>`<button type="button" class="qbtn" data-act="quadro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/><path d="M11 13h2M15 13h2M11 16h2"/></svg><span><b>Gerar imagem do quadro</b><small>Quem pagou cada mês, gráfico e saldo · ${esc(S.ano)}</small></span><i>›</i></button>`;
 const normaliza=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const buscaHTML=()=>`<div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="busca" placeholder="Buscar jogador" aria-label="Buscar jogador" autocomplete="off"></div><p class="mute" id="buscaNada" hidden style="margin:8px 0">Ninguém com esse nome.</p>`;
+const diaLim=()=>Number(S.cfg.diaLimite)||10;
+function inadDados(){const hj=hoje(),cur=hj.slice(0,7),lim=diaLim(),passou=Number(hj.slice(8,10))>lim;
+  const fim=passou?cur:shift(cur,-1),ini0=Math.min(...anos())+'-01';const L=[],ok=[];
+  for(const j of S.jog.filter(j=>j.ativo!==false&&!j.goleiro).sort(byNome)){const pagos=new Set(S.men.filter(m=>m.jogadorId===j.id).map(m=>m.mes));
+    const ini=j.inicio&&j.inicio>ini0?j.inicio:ini0,ms=[];for(let k=ini;k<=fim;k=shift(k,1))if(!pagos.has(k)&&!isento(j,k))ms.push(k);
+    if(ms.length)L.push({j,ms,total:ms.reduce((t,k)=>t+valorAno(+k.slice(0,4)),0)});else ok.push(j)}
+  L.sort((a,b)=>b.ms.length-a.ms.length||byNome(a.j,b.j));
+  return{L,ok,lim,passou,cur,total:L.reduce((t,x)=>t+x.total,0)}}
+const mesInad=k=>MES[+k.slice(5,7)-1].charAt(0)+MES[+k.slice(5,7)-1].slice(1).toLowerCase()+(k.slice(0,4)===hoje().slice(0,4)?'':'/'+k.slice(2,4));
+const inadMeses=ms=>ms.length>4?`${ms.length} meses, desde ${mesInad(ms[0])}`:ms.map(mesInad).join(', ');
+function inadTxt(){const d=inadDados(),nm=S.cfg.nome||'Pelada';
+  const L=[`*${nm}* — situação das mensalidades`,`Prazo de pagamento: até o dia ${d.lim} de cada mês.`,''];
+  if(!d.L.length)L.push('Todos em dia. Obrigado, galera!');
+  else{L.push(`*Inadimplentes (${d.L.length}) — jogam como reserva até regularizar:*`);d.L.forEach(x=>L.push(`• ${x.j.nome} — ${inadMeses(x.ms)}`));
+    L.push('',`Quem pagar volta a concorrer normalmente à vaga de titular.${S.cfg.pix?' Pix: '+S.cfg.pix:''}`)}
+  return L.join('\n')}
+function inadCurto(){const d=inadDados(),nm=S.cfg.nome||'Pelada';
+  return d.L.length?`*${nm}* — situação das mensalidades (prazo: dia ${d.lim}).\n\nQuem está na lista joga como reserva até regularizar o pagamento, mesmo sendo titular. Pagou, volta a concorrer à vaga normalmente.${S.cfg.pix?'\n\nPix: '+S.cfg.pix:''}`:`*${nm}* — todos com as mensalidades em dia. Obrigado, galera!`}
+function abrirInad(){S.inadBlob=null;const d=inadDados();
+  const aviso=!d.passou?`<p class="mute" style="margin:0 0 10px;font-size:14px">O prazo de ${esc(mesNome(d.cur).split(' ')[0])} ainda não venceu (dia ${d.lim}). Por enquanto conta só quem deve meses anteriores.</p>`:'';
+  const lista=d.L.length?d.L.map(x=>`<div class="row"><div class="t"><b>${esc(x.j.nome)}</b><small>${esc(inadMeses(x.ms))}</small></div><span class="v out">${brl(x.total)}</span></div>`).join(''):'<div class="empty">Ninguém inadimplente. Todo mundo em dia!</div>';
+  sheet(`<h3>Inadimplentes</h3>${aviso}<div id="inadBox"><p class="mute" style="margin:0 0 6px">${d.L.length} inadimplente${d.L.length===1?'':'s'} · ${d.ok.length} em dia${d.total?' · '+brl(d.total)+' em aberto':''}</p>${lista}</div>
+  <p class="mute" style="margin:10px 0 0;font-size:13px">Fica inadimplente quem não pagou até o dia ${d.lim} ou deve meses anteriores. Goleiros, isentos e inativos não entram. O prazo muda em Ajustes.</p>
+  <div class="actions"><button type="button" class="btn" id="inadImg" style="flex:1 1 100%" data-act="inadImagem">Gerar imagem</button><a class="btn zap" href="${esc('https://wa.me/?text='+encodeURIComponent(inadTxt()))}" target="_blank" rel="noopener">Enviar texto no WhatsApp</a><button type="button" class="btn plain" style="flex:1" data-act="copiarInad">Copiar texto</button><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}
+async function gerarInadImagem(){const b=$('inadImg');if(b){b.disabled=true;b.textContent='Desenhando…'}
+  const cv=await desenharInad();if(!$('inadBox'))return;
+  const img=new Image();img.src=cv.toDataURL('image/png');img.alt='Inadimplentes';img.style.cssText='width:100%;border-radius:12px;display:block';
+  const cap=document.createElement('div');cap.innerHTML=`<p class="mute" style="margin:12px 0 4px;font-size:14px">Texto que vai junto com a imagem (também fica copiado):</p><pre class="prev">${esc(inadCurto())}</pre>`;$('inadBox').replaceChildren(img,cap);
+  cv.toBlob(bl=>{S.inadBlob=bl;const x=$('inadImg');if(x){x.disabled=!bl;x.textContent='Compartilhar / salvar imagem';x.dataset.act='inadShare'}})}
+async function desenharInad(){
+  try{await Promise.all(['800 60px "Barlow Condensed"','700 20px "Barlow Condensed"','600 20px Barlow','400 20px Barlow'].map(f=>document.fonts.load(f)))}catch{}
+  const d=inadDados(),W=1080,P=40,HEAD=230,KH=150,RH=62;
+  const secH=96+Math.max(d.L.length,1)*RH+16,REG=150;
+  const H=HEAD-40+KH+30+secH+30+REG+70;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const F=(w,s,f)=>c.font=`${w} ${s}px ${f==='c'?'"Barlow Condensed"':'Barlow'},sans-serif`;c.textBaseline='alphabetic';
+  c.fillStyle='#eef1ea';c.fillRect(0,0,W,H);
+  for(let x=0,i=0;x<W;x+=80,i++){c.fillStyle=i%2?'#1f7a44':'#1a6d3c';c.fillRect(x,0,80,HEAD)}
+  c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=3;c.beginPath();c.arc(W-150,HEAD/2-20,66,0,Math.PI*2);c.stroke();c.beginPath();c.moveTo(W-150,0);c.lineTo(W-150,HEAD);c.stroke();
+  c.fillStyle='#fff';F(800,58,'c');c.fillText(fit(c,(S.cfg.nome||'Pelada').toUpperCase(),W-2*P-230),P,90);
+  F(600,28,'b');c.fillStyle='#d9f0e0';const dt=new Date();c.fillText(`Situação das mensalidades · ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()}`,P,136);
+  let y=HEAD-40;const kw=(W-2*P+32-2*16)/3;
+  [['Inadimplentes',String(d.L.length),'#c93f0c','#fde9e1','#5b6a60'],['Em dia',String(d.ok.length),'#17693a','#e3f3e8','#5b6a60'],['Em aberto',brl(d.total),'#ffffff','#13201a','#9fb3a6']].forEach(([l,v,fg,bg,lc],k)=>{
+    const x=P-16+k*(kw+16);c.shadowColor='rgba(0,0,0,.14)';c.shadowBlur=20;c.shadowOffsetY=6;c.fillStyle=bg;rr(c,x,y,kw,KH,20);c.fill();c.shadowColor='transparent';
+    F(600,21,'b');c.fillStyle=lc;c.fillText(l,x+22,y+46);F(800,46,'c');c.fillStyle=fg;c.fillText(fit(c,v,kw-40),x+22,y+108)});
+  y+=KH+30;
+  c.fillStyle='#fff';rr(c,P-16,y,W-2*P+32,secH,20);c.fill();
+  const lx=P+4,vx=W-P-4;F(800,32,'c');c.fillStyle='#13201a';c.fillText(d.L.length?'Inadimplentes · jogam como reserva':'Todos em dia',P+4,y+50);
+  let yy=y+80;
+  if(!d.L.length){F(600,24,'b');c.fillStyle='#17693a';c.fillText('Nenhum jogador com mensalidade atrasada. Obrigado, galera!',lx,yy+38)}
+  d.L.forEach((x,i)=>{
+    F(800,20,'c');const pw=c.measureText('RESERVA').width+28,nx=lx+pw+18;c.fillStyle='#fde9e1';rr(c,lx,yy+16,pw,34,17);c.fill();c.fillStyle='#c93f0c';c.textAlign='center';c.fillText('RESERVA',lx+pw/2,yy+40);c.textAlign='left';
+    F(700,26,'c');const vt=brl(x.total),vw=c.measureText(vt).width;
+    F(700,25,'b');c.fillStyle='#13201a';c.fillText(fit(c,x.j.nome,vx-nx-vw-24),nx,yy+30);
+    F(500,19,'b');c.fillStyle='#7a877e';c.fillText(fit(c,'Deve: '+inadMeses(x.ms),vx-nx-vw-24),nx,yy+54);
+    F(700,26,'c');c.fillStyle='#c93f0c';c.textAlign='right';c.fillText(vt,vx,yy+42);c.textAlign='left';
+    if(i<d.L.length-1){c.strokeStyle='#edf0ea';c.lineWidth=1;c.beginPath();c.moveTo(lx,yy+RH);c.lineTo(vx,yy+RH);c.stroke()}
+    yy+=RH});
+  y+=secH+30;
+  c.fillStyle='#1a6d3c';rr(c,P-16,y,W-2*P+32,REG,20);c.fill();
+  F(800,30,'c');c.fillStyle='#fff';c.fillText(`REGRA: PRAZO ATÉ O DIA ${d.lim} DE CADA MÊS`,P+8,y+50);
+  F(500,22,'b');c.fillStyle='#d9f0e0';c.fillText('Quem não estiver em dia joga como reserva, mesmo sendo titular.',P+8,y+88);
+  c.fillText(fit(c,'Pagou, volta a concorrer à vaga normalmente.'+(S.cfg.pix?' Pix: '+S.cfg.pix:''),W-2*P-16),P+8,y+120);
+  F(500,18,'b');c.fillStyle='#5b6a60';c.fillText('Goleiros e jogadores isentos não entram na lista.',P,H-30);
+  return cv}
 function prestDados(tipo){const k=tipo==='ano'?String(S.ano):S.mes,n=k.length,de=x=>(x||'').slice(0,n)===k;
   const men=S.men.filter(m=>de(m.data)),ext=S.ext.filter(x=>de(x.data)),com=S.com.filter(c=>de(c.data)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
   const tm=sum(men,'valor'),te=sum(ext,'valor'),tc=sum(com,'valor');const cats={};for(const c of com){const g=c.categoria||'Outros';cats[g]=(cats[g]||0)+(Number(c.valor)||0)}
@@ -367,6 +432,7 @@ function vInicio(){
     ${i.devendo.length?`<div class="chips">${i.devendo.map(j=>`<span class="chip">${esc(j.nome)}</span>`).join('')}</div><div class="actions">${zap()}<button type="button" class="btn plain" data-act="cobrar">Copiar</button><button type="button" class="btn plain" data-act="tab" data-t="mensal">Receber</button></div>`:''}
   </section>
   <button type="button" class="qbtn" data-act="prestacao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b>Prestação de contas</b><small>Resumo de ${esc(mesNome(S.mes).split(' ')[0])} para mandar no grupo</small></span><i>›</i></button>
+  <button type="button" class="qbtn" data-act="inad"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/><path d="M17 3l4 4M21 3l-4 4"/></svg><span><b>Inadimplentes${(()=>{const n=inadDados().L.length;return n?' ('+n+')':''})()}</b><small>Quem não pagou até o dia ${diaLim()} vai para a reserva</small></span><i>›</i></button>
   <section class="card"><h2>Últimos lançamentos</h2>${ult.length?ult.map(x=>x.k==='e'?`<div class="row"><div class="t"><b>${esc(x.descricao)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}</small></div><span class="v in">+${brl(x.valor)}</span></div>`:x.k==='m'
     ?`<button type="button" class="row rowb" data-act="extrato" data-j="${esc(x.jid)}"><div class="t"><b>${esc(x.nome)}</b><small>Mensalidade ${esc(faixa(x.meses))}${x.meses.length>1?' ('+x.meses.length+' meses)':''} · ${esc(dm(x.data))}</small></div><span class="v in">+${brl(x.valor)}</span></button>`
     :`<div class="row"><div class="t"><b>${esc(x.item)}</b><small>${esc(x.categoria)} · ${esc(dm(x.data))}</small></div><span class="v out">−${brl(x.valor)}</span></div>`).join(''):'<p class="mute">Nada lançado ainda.</p>'}</section>`;
@@ -379,7 +445,7 @@ function vMensal(){
   const i=mesInfo();
   if(!S.jog.length)return mesNav()+`<div class="card empty"><b>Sem jogadores</b>Cadastre o elenco para marcar quem pagou.<div class="actions" style="justify-content:center"><button type="button" class="btn" data-act="tab" data-t="elenco">Cadastrar elenco</button></div></div>`;
   const tot=i.cobrados.length,np=tot-i.devendo.length,falta=i.devendo.length*V();
-  return mesNav()+`<section class="card"><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+  return mesNav()+`<button type="button" class="qbtn" data-act="inad"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/><path d="M17 3l4 4M21 3l-4 4"/></svg><span><b>Inadimplentes${(()=>{const n=inadDados().L.length;return n?' ('+n+')':''})()}</b><small>Quem não pagou até o dia ${diaLim()} vai para a reserva</small></span><i>›</i></button><section class="card"><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <div class="kpi"><div class="l">Arrecadado</div><div class="num" style="color:var(--ok)">${brl(i.arrec)}</div></div>
     <div class="kpi"><div class="l">Falta receber</div><div class="num" style="color:var(--bad)">${V()?brl(falta):i.devendo.length+' jog.'}</div></div></div>
     <div class="bar"><i style="width:${tot?Math.round(np/tot*100):0}%"></i></div><div class="mute">${np} de ${tot} pagaram${V()?' · mensalidade '+brl(V()):''}</div>
@@ -441,6 +507,7 @@ function vAjustes(){
     <label class="f">Valor da mensalidade em ${S.ano} (R$)<input name="valor" inputmode="decimal" value="${esc(vIn(V()))}" placeholder="0,00"></label>
     <label class="f">Chave Pix para receber<input name="pix" value="${esc(S.cfg.pix)}" maxlength="80" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
     <label class="f">Dia de cobrar (opcional)<select name="diaCobranca"><option value="">Sem aviso</option>${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value="${d}"${Number(S.cfg.diaCobranca)===d?' selected':''}>A partir do dia ${d}</option>`).join('')}</select><small style="display:block;margin-top:4px">A partir desse dia, o Início avisa quem ainda não pagou o mês.</small></label>
+    <label class="f">Prazo para pagar (depois fica inadimplente e vai para a reserva)<select name="diaLimite">${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value="${d}"${diaLim()===d?' selected':''}>Até o dia ${d}</option>`).join('')}</select></label>
     <label class="f" style="margin-bottom:0">Saldo inicial em caixa (R$) — sobra do ano anterior<input name="saldoInicial" inputmode="decimal" value="${esc(vIn(S.cfg.saldoInicial))}" placeholder="0,00"></label></section>
   <section class="card"><h2>Mensagem de cobrança</h2>
     <p class="mute" style="margin:0 0 8px">Toque num campo para inserir no texto. Ele é trocado pelo valor certo na hora de enviar.</p>
@@ -659,6 +726,10 @@ document.addEventListener('click',async e=>{
   else if(k==='cxPer'){S.cxPer=a.dataset.v;render()}
   else if(k==='cxTipo'){S.cxTipo=a.dataset.v;render()}
   else if(k==='prestImagem')gerarPrestImagem();
+  else if(k==='inad')abrirInad();
+  else if(k==='inadImagem')gerarInadImagem();
+  else if(k==='inadShare'){if(S.inadBlob)compartilharBlob(S.inadBlob,`inadimplentes-${hoje()}.png`,'Inadimplentes',inadCurto())}
+  else if(k==='copiarInad'){try{await navigator.clipboard.writeText(inadTxt());toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar.')}}
   else if(k==='prestShare'){if(S.prestBlob)compartilharBlob(S.prestBlob,`prestacao-${S.prestTipo==='ano'?S.ano:S.mes}.png`,'Prestação de contas',prestCurto(S.prestTipo))}
   else if(k==='copiarPrest'){try{await navigator.clipboard.writeText(prestTxt(S.prestTipo));toast('Copiado. É só colar no grupo.')}catch{toast('Não deu para copiar. Toque e segure no texto.')}}
   else if(k==='extrato')abrirExtrato(a.dataset.j);
@@ -678,7 +749,7 @@ document.addEventListener('submit',async e=>{
   else if(e.target.id==='fCfg'){e.preventDefault();const f=new FormData(e.target);const valor=num(f.get('valor')||0),si=num(f.get('saldoInicial')||0);
     if(isNaN(valor)||isNaN(si)){toast('Confira os valores.');return}
     if(!db||S.ro){toast('Sem conexão: não foi possível salvar.');return}
-    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
+    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,diaLimite:Number(f.get('diaLimite'))||10,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
 });
 
 let qBlob=null,qAno=0;
@@ -781,9 +852,9 @@ $('sheet').addEventListener('click',async e=>{
 // ---------- Supabase ----------
 const SB_URL='https://gzpwjszizlllofszzupi.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd6cHdqc3ppemxsbG9mc3p6dXBpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1ODYxOTcsImV4cCI6MjExMjE2MjE5N30.L7MBo93f_Kv7kQz62lLLau47kccmiFH7PKiOPiIPHrQ';
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial',diaCobranca:'dia_cobranca'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
-const NUMS=new Set(['valor','unit','saldo_inicial','qtd','criado','dia_cobranca']);
-const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','pix','template','template2','anos','dia_cobranca']};
+const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial',diaCobranca:'dia_cobranca',diaLimite:'dia_limite'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
+const NUMS=new Set(['valor','unit','saldo_inicial','qtd','criado','dia_cobranca','dia_limite']);
+const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','pix','template','template2','anos','dia_cobranca','dia_limite']};
 function toRow(t,o,id){const r={id};for(const c of COLS[t]){let v=o[RMAP[c]||c];if(v===undefined||v==='' && c==='data')v=null;
   if(c==='isentos'||c==='anos')v=Array.isArray(v)?v:[];if(c==='valores'&&(v==null||typeof v!=='object'))v={};if(c==='ativo'&&v==null)v=true;if(c==='goleiro'&&v==null)v=false;if(c==='qtd'&&v==null)v=1;r[c]=v}return r}
 function fromRow(r){const o={};for(const k in r){if(k==='id')continue;let v=r[k];if(v===null)continue;if(NUMS.has(k))v=Number(v);o[RMAP[k]||k]=v}return o}
