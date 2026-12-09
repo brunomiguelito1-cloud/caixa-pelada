@@ -55,6 +55,7 @@ button{cursor:pointer}
 .placar .meio{padding:0 6px}
 .placar .saldo{font-family:"Barlow Condensed";font-weight:800;font-size:clamp(34px,10vw,52px);white-space:nowrap;letter-spacing:.01em}
 .placar .neg{color:#ff9a72}
+.veio{text-align:center;font-size:14px;color:#d9eadf;margin-top:8px;font-weight:600}
 .status{font-size:13px;color:#d9eadf;margin-top:8px;min-height:1em}
 @media(max-width:560px){.placar{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}.placar .meio{grid-column:1/-1;order:-1;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:8px}}
 </style>
@@ -66,9 +67,10 @@ button{cursor:pointer}
     <div class="hrow"><h1 id="nomePelada">Caixa da Pelada</h1><button type="button" class="gear" data-tab="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Ajustes</button></div>
     <div class="placar" aria-live="polite">
       <div><div class="lbl" id="lEnt">Entrou</div><div class="gol ent" id="pEnt">R$ 0,00</div></div>
-      <div class="meio"><div class="lbl">Saldo em caixa</div><div class="saldo" id="pSaldo">R$ 0,00</div></div>
+      <div class="meio"><div class="lbl" id="lSaldo">Saldo em caixa</div><div class="saldo" id="pSaldo">R$ 0,00</div></div>
       <div><div class="lbl" id="lSai">Saiu</div><div class="gol sai" id="pSai">R$ 0,00</div></div>
     </div>
+    <div class="veio" id="pVeio"></div>
     <div class="status" id="status">Conectando…</div>
   </div>
 </header>
@@ -253,7 +255,12 @@ function setAno(y){S.ano=y;S.mes=y===ANO?hoje().slice(0,7):(y<ANO?y+'-12':y+'-01
 const doAno=()=>{const Y=String(S.ano);return{men:S.men.filter(m=>(m.mes||'').startsWith(Y)),com:S.com.filter(c=>(c.data||'').startsWith(Y)),ext:S.ext.filter(x=>(x.data||'').startsWith(Y))}};
 const isento=(j,k)=>!!j&&((j.inicio&&k<j.inicio)||(Array.isArray(j.isentos)&&j.isentos.includes(k)));
 const porInicio=(j,k)=>!!(j&&j.inicio&&k<j.inicio);
-function totals(){const ent=sum(S.men,'valor')+sum(S.ext,'valor'),sai=sum(S.com,'valor');return{ent,sai,saldo:(Number(S.cfg.saldoInicial)||0)+ent-sai}}
+const anoIni=()=>{const a=Number(S.cfg.anoInicial);return a>1999?a:Math.min(...anos())};
+function movAno(y){const Y=String(y);return sum(S.men.filter(m=>(m.mes||'').startsWith(Y)),'valor')+sum(S.ext.filter(x=>(x.data||'').startsWith(Y)),'valor')-sum(S.com.filter(c=>(c.data||'').startsWith(Y)),'valor')}
+function veioDe(y){const A=anoIni();if(y<A)return 0;let v=Number(S.cfg.saldoInicial)||0;for(let k=A;k<y;k++)v+=movAno(k);return Math.round(v*100)/100}
+const saldoAte=y=>y<anoIni()?0:Math.round((veioDe(y)+movAno(y))*100)/100;
+const saldoHoje=()=>saldoAte(Math.max(ANO,...anos()));
+function totals(){const ent=sum(S.men,'valor')+sum(S.ext,'valor'),sai=sum(S.com,'valor');return{ent,sai,saldo:saldoAte(S.ano),veio:veioDe(S.ano)}}
 function mesInfo(){
   const men=S.men.filter(m=>m.mes===S.mes);
   const pagos={};for(const m of men)(pagos[m.jogadorId]=pagos[m.jogadorId]||[]).push(m);
@@ -271,6 +278,8 @@ function header(){
   const da=doAno();$('pEnt').textContent=brl(sum(da.men,'valor')+sum(da.ext,'valor'));$('pSai').textContent=brl(sum(da.com,'valor'));
   $('lEnt').textContent='Entrou em '+S.ano;$('lSai').textContent='Saiu em '+S.ano;
   const s=$('pSaldo');s.textContent=brl(t.saldo);s.classList.toggle('neg',t.saldo<0);
+  $('lSaldo').textContent=S.ano<ANO?'Saldo no fim de '+S.ano:'Saldo em caixa';
+  const vd=$('pVeio');if(vd){const A=anoIni();vd.textContent=S.ano<A?'Antes do início do caixa ('+A+')':S.ano===A?'Começou '+A+' com '+brl(t.veio):'Veio de '+(S.ano-1)+': '+brl(t.veio)}
 }
 const mesNav=()=>`<div class="mesnav"><button type="button" class="ib" data-act="mes" data-d="-1" aria-label="Mês anterior"${S.mes.endsWith('-01')?' disabled style="opacity:.35"':''}>‹</button><h2>${esc(mesNome(S.mes))}</h2><button type="button" class="ib" data-act="mes" data-d="1" aria-label="Próximo mês"${S.mes.endsWith('-12')?' disabled style="opacity:.35"':''}>›</button></div>`;
 const anoBar=()=>`<label class="anosel"><span>Temporada</span><select id="selAno" aria-label="Ano da temporada">${anos().map(y=>`<option value="${y}"${y===S.ano?' selected':''}>${y}${y===ANO?' (atual)':''}</option>`).join('')}<option value="novo">+ Cadastrar novo ano</option></select></label>`;
@@ -366,7 +375,7 @@ function prestDados(tipo){const k=tipo==='ano'?String(S.ano):S.mes,n=k.length,de
   const men=S.men.filter(m=>de(m.data)),ext=S.ext.filter(x=>de(x.data)),com=S.com.filter(c=>de(c.data)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
   const tm=sum(men,'valor'),te=sum(ext,'valor'),tc=sum(com,'valor');const cats={};for(const c of com){const g=c.categoria||'Outros';cats[g]=(cats[g]||0)+(Number(c.valor)||0)}
   const ent=Array(12).fill(0),sai=Array(12).fill(0);if(tipo==='ano'){for(const m of men)ent[+m.data.slice(5,7)-1]+=Number(m.valor)||0;for(const x of ext)ent[+x.data.slice(5,7)-1]+=Number(x.valor)||0;for(const c of com)sai[+c.data.slice(5,7)-1]+=Number(c.valor)||0}
-  let carry=0;if(tipo==='ano'){const ini=k+'-01-01',antes=x=>x.data&&x.data<ini;carry=(Number(S.cfg.saldoInicial)||0)+sum(S.men.filter(antes),'valor')+sum(S.ext.filter(antes),'valor')-sum(S.com.filter(antes),'valor');carry=Math.round(carry*100)/100}
+  let carry=0;if(tipo==='ano'){const ini=k+'-01-01',antes=x=>x.data&&x.data<ini;carry=veioDe(+k.slice(0,4))}
   return{k,men,ext,com,tm,te,tc,carry,anoAnt:Number(k.slice(0,4))-1,res:tm+te+carry-tc,pessoas:new Set(men.map(m=>m.jogadorId)).size,cats:Object.entries(cats).sort((a,b)=>b[1]-a[1]),ent,sai,titulo:tipo==='ano'?'ano de '+k:mesNome(k)}}
 const sinal=v=>(v<0?'-':'')+brl(Math.abs(v));
 function prestTxt(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),ano=tipo==='ano';
@@ -377,10 +386,10 @@ function prestTxt(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),a
   if(!d.com.length)L.push(ano?'• Nenhuma compra no ano':'• Nenhuma compra no mês');
   else if(ano){let m='';d.com.forEach(c=>{const k=(c.data||'').slice(0,7);if(k!==m){m=k;const t=sum(d.com.filter(x=>(x.data||'').slice(0,7)===k),'valor');L.push(`_${mesNome(k).replace(/^./,x=>x.toUpperCase())} (${brl(t)})_`)}L.push(lc(c))})}
   else d.com.forEach(c=>L.push(lc(c)));
-  L.push('',`📈 *${ano?'Sobrou no ano':'Resultado do mês'}: ${sinal(d.res)}*`,`🏦 Saldo em caixa hoje: ${brl(totals().saldo)}`);return L.join('\n')}
+  L.push('',`📈 *${ano?'Sobrou no ano':'Resultado do mês'}: ${sinal(d.res)}*`,`🏦 Saldo em caixa hoje: ${brl(saldoHoje())}`);return L.join('\n')}
 function prestCurto(tipo){tipo=tipo||S.prestTipo||'mes';const d=prestDados(tipo),ano=tipo==='ano',nm=S.cfg.nome||'Pelada';
   const per=ano?'do ano de '+d.k:'de '+mesNome(d.k);
-  return [`⚽ *${nm}* — prestação de contas ${per}`,'',`💰 Entrou: ${sinal(d.tm+d.te+d.carry)}`,`🛒 Saiu: ${brl(d.tc)}${d.com.length?` (${d.com.length} ${d.com.length===1?'compra':'compras'})`:''}`,`📈 ${ano?'Sobrou no ano':'Sobrou no mês'}: ${sinal(d.res)}`,`🏦 Em caixa hoje: ${brl(totals().saldo)}`,'',`Tudo detalhado na imagem. Qualquer dúvida, é só chamar! 🤝`].join('\n')}
+  return [`⚽ *${nm}* — prestação de contas ${per}`,'',`💰 Entrou: ${sinal(d.tm+d.te+d.carry)}`,`🛒 Saiu: ${brl(d.tc)}${d.com.length?` (${d.com.length} ${d.com.length===1?'compra':'compras'})`:''}`,`📈 ${ano?'Sobrou no ano':'Sobrou no mês'}: ${sinal(d.res)}`,`🏦 Em caixa hoje: ${brl(saldoHoje())}`,'',`Tudo detalhado na imagem. Qualquer dúvida, é só chamar! 🤝`].join('\n')}
 function abrirPrestacao(tipo){tipo=tipo||'mes';S.prestTipo=tipo;S.prestBlob=null;const txt=prestTxt(tipo);
   sheet(`<h3>Prestação de contas</h3><div class="pseg"><button type="button" data-act="prestacao" data-tipo="mes" aria-pressed="${tipo==='mes'}">Mês · ${esc(mesNome(S.mes).split(' ')[0])}</button><button type="button" data-act="prestacao" data-tipo="ano" aria-pressed="${tipo==='ano'}">Ano · ${esc(S.ano)}</button></div>
   <div id="prestBox"><pre class="prev">${esc(txt)}</pre></div>
@@ -432,7 +441,7 @@ async function desenharPrest(tipo){
     y+=h+30};
   secao('De onde veio o dinheiro',lE,'#17693a','Nenhuma entrada',null);
   secao(ano?'O que foi comprado no ano':'O que foi comprado',lS,'#c93f0c',ano?'Nenhuma compra no ano':'Nenhuma compra no mês',brl(d.tc));
-  c.fillStyle=T().p1;rr(c,P-16,y,W-2*P+32,120,20);c.fill();F(600,24,'b');c.fillStyle='#d9f0e0';c.fillText('Saldo em caixa hoje',P+8,y+50);F(800,54,'c');c.fillStyle='#fff';c.textAlign='right';c.fillText(brl(totals().saldo),W-P-8,y+80);c.textAlign='left';
+  c.fillStyle=T().p1;rr(c,P-16,y,W-2*P+32,120,20);c.fill();F(600,24,'b');c.fillStyle='#d9f0e0';c.fillText('Saldo em caixa hoje',P+8,y+50);F(800,54,'c');c.fillStyle='#fff';c.textAlign='right';c.fillText(brl(saldoHoje()),W-P-8,y+80);c.textAlign='left';
   F(500,18,'b');c.fillStyle='#5b6a60';const dt=new Date();c.fillText(`Gerado em ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}/${dt.getFullYear()} · conta pelo dia em que o dinheiro entrou ou saiu`,P,H-30);
   return cv}
 function vInicio(){
@@ -526,7 +535,9 @@ function vAjustes(){
     <label class="f">Chave Pix para receber<input name="pix" value="${esc(S.cfg.pix)}" maxlength="80" placeholder="CPF, celular, e-mail ou chave aleatória" autocomplete="off"></label>
     <label class="f">Dia de cobrar (opcional)<select name="diaCobranca"><option value="">Sem aviso</option>${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value="${d}"${Number(S.cfg.diaCobranca)===d?' selected':''}>A partir do dia ${d}</option>`).join('')}</select><small style="display:block;margin-top:4px">A partir desse dia, o Início avisa quem ainda não pagou o mês.</small></label>
     <label class="f">Prazo para pagar (depois fica inadimplente e vai para a reserva)<select name="diaLimite">${Array.from({length:28},(_,k)=>k+1).map(d=>`<option value="${d}"${diaLim()===d?' selected':''}>Até o dia ${d}</option>`).join('')}</select></label>
-    <label class="f" style="margin-bottom:0">Saldo inicial em caixa (R$) — sobra do ano anterior<input name="saldoInicial" inputmode="decimal" value="${esc(vIn(S.cfg.saldoInicial))}" placeholder="0,00"></label></section>
+    <div class="dupla" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="f">O caixa começou em<select name="anoInicial">${(()=>{const A=anoIni();const ls=[...new Set([...anos(),A])].sort((a,b)=>a-b);return ls.map(y=>`<option value="${y}"${y===A?' selected':''}>${y}</option>`).join('')})()}</select></label>
+    <label class="f">Com quanto em caixa (R$)<input name="saldoInicial" inputmode="decimal" value="${esc(vIn(S.cfg.saldoInicial))}" placeholder="0,00"></label></div>
+    <p class="mute" style="margin:0">Preencha só uma vez: é o dinheiro que já existia quando você começou a usar o app. Nos anos seguintes, o que sobrar em 31/12 passa sozinho para o ano novo. Lançamentos de antes desse ano não entram no saldo.</p></section>
   <section class="card"><h2>Mensagem de cobrança</h2>
     <p class="mute" style="margin:0 0 8px">Toque num campo para inserir no texto. Ele é trocado pelo valor certo na hora de enviar.</p>
     <div class="chips" style="margin:0 0 10px">${ph.map(([k,l])=>`<button type="button" class="tag" data-ins="${k}" data-alvo="tpl">${l} <code>${k}</code></button>`).join('')}</div>
@@ -768,7 +779,7 @@ document.addEventListener('submit',async e=>{
   else if(e.target.id==='fCfg'){e.preventDefault();const f=new FormData(e.target);const valor=num(f.get('valor')||0),si=num(f.get('saldoInicial')||0);
     if(isNaN(valor)||isNaN(si)){toast('Confira os valores.');return}
     if(!db||S.ro){toast('Sem conexão: não foi possível salvar.');return}
-    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,diaLimite:Number(f.get('diaLimite'))||10,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
+    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,anoInicial:Number(f.get('anoInicial'))||null,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,diaLimite:Number(f.get('diaLimite'))||10,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
 });
 
 let qBlob=null,qAno=0;
@@ -836,8 +847,8 @@ async function desenhar(ano){
     F(700,15,'c');c.textAlign='center';if(ent[k]){c.fillStyle='#17693a';c.fillText(nfmt(Math.round(ent[k])),cx-bw/2-2,gy+gh-he-8)}if(sai[k]){c.fillStyle='#c93f0c';c.fillText(nfmt(Math.round(sai[k])),cx+bw/2+2,gy+gh-hs-8-(ent[k]&&Math.abs(he-hs)<18?16:0))}
     F(700,18,'c');c.fillStyle=k===atual-1?'#ff5a1f':'#5b6a60';c.fillText(MES[k],cx,gy+gh+30);c.textAlign='left'}
   // kpis
-  y+=CH+30;const tE=ent.reduce((a,b)=>a+b,0),tS=sai.reduce((a,b)=>a+b,0),sal=totals().saldo;
-  const K=[['Arrecadado em '+Y,brl(tE),'#17693a','#e3f3e8'],['Gasto em '+Y,brl(tS),'#c93f0c','#fde9e1'],['Saldo em caixa',brl(sal),'#fff','#13201a']];
+  y+=CH+30;const tE=ent.reduce((a,b)=>a+b,0),tS=sai.reduce((a,b)=>a+b,0),sal=saldoAte(ano);
+  const K=[['Arrecadado em '+Y,brl(tE),'#17693a','#e3f3e8'],['Gasto em '+Y,brl(tS),'#c93f0c','#fde9e1'],[ano<ANO?'Saldo no fim de '+Y:'Saldo em caixa',brl(sal),'#fff','#13201a']];
   const kw=(W-2*P+32-2*16)/3;K.forEach(([l,v,fg,bg],k)=>{const x=P-16+k*(kw+16);c.fillStyle=bg;rr(c,x,y,kw,KH,20);c.fill();F(600,20,'b');c.fillStyle=k===2?'#9fb3a6':'#5b6a60';c.fillText(l,x+22,y+44);F(800,44,'c');c.fillStyle=k===2&&sal<0?'#ff9a72':fg;c.fillText(fit(c,v,kw-40),x+22,y+106)});
   F(500,18,'b');c.fillStyle='#5b6a60';const d=new Date();c.fillText(`Atualizado em ${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} · verde = pago · vermelho = em aberto · amarelo = isento`,P,H-36);
   return cv;
@@ -871,9 +882,9 @@ $('sheet').addEventListener('click',async e=>{
 // ---------- Supabase ----------
 const SB_URL='https://gzpwjszizlllofszzupi.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd6cHdqc3ppemxsbG9mc3p6dXBpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1ODYxOTcsImV4cCI6MjExMjE2MjE5N30.L7MBo93f_Kv7kQz62lLLau47kccmiFH7PKiOPiIPHrQ';
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial',diaCobranca:'dia_cobranca',diaLimite:'dia_limite'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
-const NUMS=new Set(['valor','unit','saldo_inicial','qtd','criado','dia_cobranca','dia_limite']);
-const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','pix','template','template2','anos','dia_cobranca','dia_limite']};
+const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial',anoInicial:'ano_inicial',diaCobranca:'dia_cobranca',diaLimite:'dia_limite'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
+const NUMS=new Set(['valor','unit','saldo_inicial','ano_inicial','qtd','criado','dia_cobranca','dia_limite']);
+const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','ano_inicial','pix','template','template2','anos','dia_cobranca','dia_limite']};
 function toRow(t,o,id){const r={id};for(const c of COLS[t]){let v=o[RMAP[c]||c];if(v===undefined||v==='' && c==='data')v=null;
   if(c==='isentos'||c==='anos')v=Array.isArray(v)?v:[];if(c==='valores'&&(v==null||typeof v!=='object'))v={};if(c==='ativo'&&v==null)v=true;if(c==='goleiro'&&v==null)v=false;if(c==='qtd'&&v==null)v=1;r[c]=v}return r}
 function fromRow(r){const o={};for(const k in r){if(k==='id')continue;let v=r[k];if(v===null)continue;if(NUMS.has(k))v=Number(v);o[RMAP[k]||k]=v}return o}
