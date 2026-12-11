@@ -45,6 +45,7 @@ button{cursor:pointer}
 .top .in{position:relative;max-width:640px;margin:0 auto}
 .top h1{font-size:22px;letter-spacing:.01em;flex:1}
 .hrow{display:flex;align-items:center;gap:10px}
+.voltar{display:grid;place-items:center;width:44px;height:44px;flex:none;margin-left:-6px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);color:#fff;padding:0}.voltar[hidden]{display:none}.voltar svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .gear{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);color:#fff;font-weight:600;font-size:14px}
 .gear svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8}
 .gear[aria-current=page]{background:#fff;color:var(--pitch)}.gear[aria-current=page] svg{stroke:var(--pitch)}
@@ -64,7 +65,7 @@ button{cursor:pointer}
     <g fill="none" stroke="#fff" stroke-width="2"><line x1="200" y1="0" x2="200" y2="200"/><circle cx="200" cy="100" r="46"/><rect x="-2" y="40" width="54" height="120"/><rect x="348" y="40" width="54" height="120"/></g><circle cx="200" cy="100" r="3" fill="#fff"/>
   </svg>
   <div class="in">
-    <div class="hrow"><h1 id="nomePelada">Caixa da Pelada</h1><button type="button" class="gear" data-tab="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Ajustes</button></div>
+    <div class="hrow"><button type="button" class="voltar" id="btnVoltar" data-act="voltar" aria-label="Voltar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="nomePelada">Caixa da Pelada</h1><button type="button" class="gear" data-tab="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Ajustes</button></div>
     <div class="placar" aria-live="polite">
       <div><div class="lbl" id="lEnt">Entrou</div><div class="gol ent" id="pEnt">R$ 0,00</div></div>
       <div class="meio"><div class="lbl" id="lSaldo">Saldo em caixa</div><div class="saldo" id="pSaldo">R$ 0,00</div></div>
@@ -571,6 +572,7 @@ function render(){
   header();
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false'));
   document.querySelector('.gear').setAttribute('aria-current',S.tab==='ajustes'?'page':'false');
+  $('btnVoltar').hidden=S.tab==='inicio'&&!(S.pilha||[]).length;
   if(S.tab==='ajustes'&&S.sujo){const b=$('accBox');if(b)b.innerHTML=accHTML();return}
   $('view').innerHTML={inicio:vInicio,mensal:vMensal,compras:vCompras,elenco:vElenco,ajustes:vAjustes}[S.tab]();
   if(S.tab==='ajustes')prev();
@@ -588,6 +590,19 @@ async function del(col,id,data,label){try{await db.collection(col).doc(id).delet
 let onSubmit=null;
 function sheet(html,fn){const f=$('sheet');f.innerHTML=html;delete f.dataset.j;delete f.dataset.k;onSubmit=fn;$('ov').classList.add('on');setTimeout(()=>{const i=f.querySelector('input:not([type=hidden])');if(i)i.focus()},50)}
 function fechar(){$('ov').classList.remove('on');onSubmit=null}
+/* navegação: voltar volta para a tela anterior em vez de sair do app */
+S.pilha=[];
+function irPara(tab,hist){if(tab===S.tab){scrollTo(0,0);return}if(!hist){S.pilha.push(S.tab);if(S.pilha.length>30)S.pilha.shift()}S.sujo=false;S.tplPos={};S.tab=tab;render();scrollTo(0,0)}
+let saidaEm=0;
+function voltar(){if($('ov').classList.contains('on')){fechar();return true}
+  if(S.pilha.length){const t=S.pilha.pop();irPara(t,true);return true}
+  if(S.tab!=='inicio'){irPara('inicio',true);return true}
+  return false}
+try{history.replaceState({cp:'base'},'');history.pushState({cp:'app'},'')}catch{}
+addEventListener('popstate',()=>{
+  if(voltar()){try{history.pushState({cp:'app'},'')}catch{};return}
+  if(Date.now()-saidaEm<2500){history.back();return}
+  saidaEm=Date.now();toast('Toque em voltar de novo para sair');try{history.pushState({cp:'app'},'')}catch{}});
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')fechar()});
 $('sheet').addEventListener('input',e=>{if(e.target.name==='valor')totPag();if(e.target.name==='qtd'||e.target.name==='unit')totCompra();if(e.target.name==='tel'){const i=e.target,v=fmtTel(i.value);if(i.value!==v){i.value=v;i.setSelectionRange(v.length,v.length)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')fechar()});
@@ -736,18 +751,19 @@ function abrirJog(id){
 }
 
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab]');if(t){S.sujo=false;S.tplPos={};S.tab=t.dataset.tab;render();scrollTo(0,0);return}
+  const t=e.target.closest('[data-tab]');if(t){irPara(t.dataset.tab);return}
   const ins=e.target.closest('[data-ins]');if(ins){const id=ins.dataset.alvo||'tpl',ta=$(id),ps=S.tplPos[id];const s=ps?ps[0]:ta.value.length,en=ps?ps[1]:s;ta.value=ta.value.slice(0,s)+ins.dataset.ins+ta.value.slice(en);ta.focus();ta.selectionStart=ta.selectionEnd=s+ins.dataset.ins.length;S.tplPos[id]=[s+ins.dataset.ins.length,s+ins.dataset.ins.length];S.sujo=true;prev();return}
   const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
   if(k==='mes'){const n=shift(S.mes,+a.dataset.d);if(n.slice(0,4)===String(S.ano)){S.mes=n;render()}}
   else if(k==='ano')setAno(+a.dataset.y);
-  else if(k==='sair'){await sb.auth.signOut();S.tab='inicio'}
+  else if(k==='sair'){await sb.auth.signOut();S.tab='inicio';S.pilha=[]}
   else if(k==='delOrg'){const u=a.dataset.u;
     sheet(`<h3>Remover acesso?</h3><p><b>${esc(u)}</b> não vai mais conseguir ver nem lançar nada no caixa.</p><div class="actions"><button class="btn danger" style="flex:1">Remover</button><button type="button" class="btn plain" data-x="fechar">Cancelar</button></div>`,
     async()=>{const {error}=await sb.from('organizadores').delete().eq('email',u);if(error){toast('Não foi possível remover.');return false}await carregarOrgs();toast(u+' removido');return true})}
   else if(k==='tplPadrao'){$(a.dataset.t).value=a.dataset.t==='tpl2'?TPL2:TPL;S.sujo=true;prev()}
   else if(k==='novoAno')abrirAno();
-  else if(k==='tab'){S.tab=a.dataset.t;render();scrollTo(0,0)}
+  else if(k==='tab')irPara(a.dataset.t);
+  else if(k==='voltar')voltar();
   else if(k==='pag')abrirPag(a.dataset.j,a.dataset.id);
   else if(k==='compra')abrirCompra(a.dataset.id);
   else if(k==='entrada')abrirEntrada(a.dataset.id);
