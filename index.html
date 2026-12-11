@@ -231,7 +231,38 @@ const FORMAS=['Pix','Dinheiro','Transferência'];
 const TPL='⚽ *{nome}*\n💰 Mensalidade: {valor}\n🔑 Pix: {pix}\n\n📅 Mensalidade de {mes}\nAinda faltam pagar:\n{lista}\n\nQuem já pagou, valeuuuuu!!! 🙌';
 const TPL2='Fala, {jogador}! ⚽\nPassando pra lembrar da mensalidade da *{nome}*.\n\n📅 Meses em aberto ({quantidade}):\n{meses}\n\n💰 Total: {total}\n🔑 Pix: {pix}\n\nValeuuuuu!!! 🙌';
 const ECATS=['Avulso do dia','Rifa','Doação','Multa','Patrocínio','Outros'];
-const DEF={nome:'Caixa da Pelada',valor:0,saldoInicial:0,pix:'',template:'',template2:''};
+const TPL3='Feliz aniversário, {jogador}! 🎂⚽\nA galera da *{nome}* deseja muita saúde, paz, alegria e muitos gols nesse novo ano de vida!\n\nParabéns, craque! 🎉🎉';
+const DEF={nome:'Caixa da Pelada',valor:0,saldoInicial:0,pix:'',template:'',template2:'',template3:''};
+const VAPID='BHT-QhxRWWn30SSWQGYBxYIjxkw6je5e0Ad6OzROB0EviZ0DLYGObHyu4DA03FU3MG1jnphgy8woFmY6TX0a03o';
+const aniDM=a=>a&&/^\d{2}-\d{2}$/.test(a)?a.slice(3,5)+'/'+a.slice(0,2):'';
+const fmtAni=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,4);return d.length>2?d.slice(0,2)+'/'+d.slice(2):d};
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function pushHTML(){if(!pushOk())return '<p class="mute" style="margin:0">Este navegador não aceita notificações. No celular Android, use o app instalado.</p>';
+  const st=Notification.permission,on=S.pushOn;
+  if(st==='denied')return '<p class="mute" style="margin:0">As notificações foram bloqueadas para o app. Libere em Configurações do Android → Apps → Caixa Pelada (ou Chrome) → Notificações, e volte aqui.</p>';
+  return on?`<p style="margin:0 0 4px"><b style="color:var(--ok)">✓ Ativado neste aparelho.</b></p><p class="mute" style="margin:0">Às 8h do dia do aniversário de alguém, chega uma notificação, mesmo com o app fechado.</p><div class="actions"><button type="button" class="btn" style="flex:1" data-act="pushTeste">Testar aviso</button><button type="button" class="btn plain" data-act="pushOff">Desativar</button></div>`
+  :`<p class="mute" style="margin:0">Receba uma notificação às 8h no dia do aniversário de algum jogador, mesmo com o app fechado.</p><div class="actions"><button type="button" class="btn" style="flex:1" data-act="pushOn">Ativar aviso neste aparelho</button></div>`}
+async function pushEstado(){if(!pushOk())return;try{const r=await navigator.serviceWorker.ready,su=await r.pushManager.getSubscription();S.pushOn=!!su&&Notification.permission==='granted';const b=$('pushBox');if(b)b.innerHTML=pushHTML()}catch{}}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushAtivar(){try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Sem permissão, o aviso não funciona.');const b=$('pushBox');if(b)b.innerHTML=pushHTML();return}
+    const r=await navigator.serviceWorker.ready;let su=await r.pushManager.getSubscription();if(!su)su=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+    const j=su.toJSON(),{data:{user}}=await sb.auth.getUser();const {error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,sub:j,email:(user&&user.email||'').toLowerCase()});
+    if(error)throw error;S.pushOn=true;$('pushBox').innerHTML=pushHTML();toast('Aviso de aniversário ativado ✓')}catch(e){console.error(e);toast('Não deu para ativar o aviso. Tente de novo.')}}
+async function pushDesativar(){try{const r=await navigator.serviceWorker.ready,su=await r.pushManager.getSubscription();if(su){await sb.from('push_subs').delete().eq('endpoint',su.endpoint);await su.unsubscribe()}S.pushOn=false;$('pushBox').innerHTML=pushHTML();toast('Aviso desativado neste aparelho.')}catch{toast('Não deu para desativar.')}}
+async function pushTestar(){try{const {data}=await sb.auth.getSession(),tk=data.session&&data.session.access_token;
+    const r=await fetch(SB_URL+'/functions/v1/aviso-aniversario',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk,apikey:SB_KEY},body:'{}'});const o=await r.json();
+    toast(o.enviados?'Aviso enviado. Deve chegar em instantes.':'Não chegou ao aparelho. Desative e ative de novo.')}catch{toast('Sem conexão para testar.')}}
+function aniBanner(){const {hoj,prox}=aniversariantes();if(!hoj.length&&!prox.length)return '';
+  const pr=prox.length?`<small style="display:block;margin-top:${hoj.length?8:0}px">Próximos: ${prox.map(x=>esc(x.j.nome.split(' ')[0])+' ('+(x.dias===1?'amanhã':aniDM(x.j.aniversario))+')').join(', ')}</small>`:'';
+  if(!hoj.length)return `<section class="card" style="padding:12px 16px"><p class="mute" style="margin:0;font-size:14px">🎂 ${pr.replace(/^<small[^>]*>|<\/small>$/g,'')}</p></section>`;
+  return `<section class="card aviso ani"><b style="font-size:17px">🎂 Hoje é aniversário ${hoj.length===1?'do '+esc(hoj[0].nome):'de '+hoj.map(j=>esc(j.nome)).join(' e ')}!</b>
+  ${hoj.map(j=>{const t=encodeURIComponent(msgAni(j)),z=telZap(j.tel);return `<div class="actions">${z?`<a class="btn zap" style="flex:1 1 100%;text-decoration:none;display:flex;align-items:center;justify-content:center" href="https://wa.me/${z}?text=${t}" target="_blank" rel="noopener">Parabéns no privado${hoj.length>1?' · '+esc(j.nome.split(' ')[0]):''}</a>`:''}<a class="btn plain" style="flex:1 1 100%;text-decoration:none;display:flex;align-items:center;justify-content:center" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">Mandar no grupo</a></div>`}).join('')}
+  ${hoj.some(j=>!telZap(j.tel))?'<small class="mute" style="display:block;margin-top:6px">Cadastre o WhatsApp do jogador para mandar no privado.</small>':''}${pr}</section>`}
+function aniversariantes(){const h=hoje().slice(5,10),hj=new Date(hoje()+'T12:00:00');const at=S.jog.filter(j=>j.ativo!==false&&j.aniversario);
+  const hoj=at.filter(j=>j.aniversario===h).sort(byNome);
+  const prox=at.map(j=>{let d=new Date(hj.getFullYear()+'-'+j.aniversario+'T12:00:00');if(isNaN(d))return null;if(d<hj)d.setFullYear(d.getFullYear()+1);return{j,dias:Math.round((d-hj)/864e5)}}).filter(x=>x&&x.dias>0&&x.dias<=7).sort((a,b)=>a.dias-b.dias);
+  return{hoj,prox}}
+const msgAni=j=>montar(S.cfg.template3||TPL3,{nome:S.cfg.nome,jogador:j.nome},TPL3);
 const pad=n=>String(n).padStart(2,'0');
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const ANO=+hoje().slice(0,4);
@@ -451,7 +482,7 @@ function vInicio(){
   if(!S.jog.length&&!S.com.length&&!S.ext.length)return anoBar()+qBtn()+mesNav()+`<div class="card empty"><b>Bora montar o caixa</b>Cadastre os jogadores e o valor da mensalidade para começar.<div class="actions" style="justify-content:center"><button type="button" class="btn" data-act="tab" data-t="elenco">Cadastrar elenco</button></div></div>`;
   const dc=Number(S.cfg.diaCobranca)||0,hj=hoje();const aviso=dc&&S.mes===hj.slice(0,7)&&Number(hj.slice(8,10))>=dc&&i.devendo.length;
   const banner=aviso?`<section class="card aviso"><div class="avt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 003.4 0"/></svg><div><b>Hora de cobrar!</b><small>${i.devendo.length} ${i.devendo.length===1?'jogador ainda não pagou':'jogadores ainda não pagaram'} ${esc(mesNome(S.mes).split(' ')[0])}.</small></div></div><div class="actions">${zap()}<button type="button" class="btn plain" data-act="tab" data-t="mensal">Ver quem falta</button></div></section>`:'';
-  return anoBar()+banner+qBtn()+mesNav()+`<section class="card"><div class="kpis">
+  return anoBar()+aniBanner()+banner+qBtn()+mesNav()+`<section class="card"><div class="kpis">
     <div class="kpi"><div class="l">Entradas</div><div class="num" style="color:var(--ok)">${brl(i.arrec+i.extras)}</div></div>
     <div class="kpi"><div class="l">Saídas</div><div class="num" style="color:var(--bad)">${brl(i.gasto)}</div></div>
     <div class="kpi"><div class="l">Resultado</div><div class="num">${brl(res)}</div></div></div>
@@ -522,7 +553,7 @@ function vElenco(){
   const js=[...S.jog].sort(byNome),at=js.filter(j=>j.ativo!==false).length;
   return `<section class="card"><h2>Elenco</h2><form class="inline" id="fJog"><input name="nome" placeholder="Nome do jogador" aria-label="Nome do jogador" maxlength="60" autocomplete="off"><button class="btn">Adicionar</button></form>
   <p class="mute" style="margin:10px 0 0">${at} ativo${at===1?'':'s'}${js.length>at?' · '+(js.length-at)+' inativo'+(js.length-at===1?'':'s'):''}. Inativos não aparecem como devendo.</p>
-  ${js.length>6?buscaHTML():''}${js.map(j=>`<div class="row" data-nome="${esc(normaliza(j.nome))}"><div class="t"><b>${esc(j.nome)}</b>${j.goleiro?'<small>Goleiro · isento</small>':''}</div><button type="button" class="ib" style="font-size:16px" data-act="jog" data-id="${esc(j.id)}" aria-label="Editar ${esc(j.nome)}">✎</button><button type="button" class="sw" role="switch" aria-checked="${j.ativo!==false}" aria-label="Ativo" data-act="ativo" data-id="${esc(j.id)}"></button></div>`).join('')}</section>
+  ${js.length>6?buscaHTML():''}${js.map(j=>`<div class="row" data-nome="${esc(normaliza(j.nome))}"><div class="t"><b>${esc(j.nome)}${j.aniversario===hoje().slice(5,10)?' 🎂':''}</b>${j.goleiro||j.aniversario?`<small>${[j.goleiro?'Goleiro · isento':'',j.aniversario?'🎂 '+aniDM(j.aniversario):''].filter(Boolean).join(' · ')}</small>`:''}</div><button type="button" class="ib" style="font-size:16px" data-act="jog" data-id="${esc(j.id)}" aria-label="Editar ${esc(j.nome)}">✎</button><button type="button" class="sw" role="switch" aria-checked="${j.ativo!==false}" aria-label="Ativo" data-act="ativo" data-id="${esc(j.id)}"></button></div>`).join('')}</section>
   <section class="card"><p class="mute" style="margin:0">Nome da pelada, mensalidade, Pix e mensagem de cobrança ficam em <button type="button" data-tab="ajustes" style="background:none;border:0;padding:0;color:var(--ballink);font-weight:600;text-decoration:underline">Ajustes ⚙</button>.</p></section>`;
 }
 
@@ -551,7 +582,14 @@ function vAjustes(){
     <label class="f" style="margin-bottom:8px"><span class="sr">Modelo individual</span><textarea name="template2" id="tpl2" rows="8" style="font-size:16px;line-height:1.45;resize:vertical">${esc(S.cfg.template2||TPL2)}</textarea></label>
     <button type="button" class="btn plain" data-act="tplPadrao" data-t="tpl2">Voltar ao modelo padrão</button>
     <p class="mute" style="margin:16px 0 6px">Prévia:</p><pre id="prev2" class="prev"></pre></section>
+  <section class="card"><h2>Mensagem de aniversário</h2>
+    <p class="mute" style="margin:0 0 8px">Aparece no Início no dia do aniversário, para mandar no privado ou no grupo. Cadastre o aniversário na ficha do jogador (Elenco ✎).</p>
+    <div class="chips" style="margin:0 0 10px">${[['{jogador}','Jogador'],['{nome}','Nome da pelada']].map(([k,l])=>`<button type="button" class="tag" data-ins="${k}" data-alvo="tpl3">${l} <code>${k}</code></button>`).join('')}</div>
+    <label class="f" style="margin-bottom:8px"><span class="sr">Mensagem de aniversário</span><textarea name="template3" id="tpl3" rows="6" style="font-size:16px;line-height:1.45;resize:vertical">${esc(S.cfg.template3||TPL3)}</textarea></label>
+    <button type="button" class="btn plain" data-act="tplPadrao" data-t="tpl3">Voltar ao modelo padrão</button>
+    <p class="mute" style="margin:16px 0 6px">Prévia:</p><pre id="prev3" class="prev"></pre></section>
   <button class="btn" style="width:100%;min-height:52px;font-size:17px">Salvar ajustes</button></form>
+  <section class="card" style="margin-top:14px"><h2>Aviso de aniversário no celular</h2><div id="pushBox">${pushHTML()}</div></section>
   <section class="card" style="margin-top:14px"><h2>Acesso ao app</h2><div id="accBox">${accHTML()}</div>
     <form id="fOrg" autocomplete="off" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
       <label class="f">Liberar acesso para o e-mail<input name="email" type="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="amigo@email.com" required></label>
@@ -565,6 +603,7 @@ function prev(){const f=$('fCfg');if(!f)return;const fd=new FormData(f);const i=
   const c={nome:String(fd.get('nome')||'').trim()||S.cfg.nome,valor:num(fd.get('valor')||0)||0,pix:String(fd.get('pix')||'').trim(),mes:mesNome(S.mes)};
   $('prev').textContent=montar(fd.get('template'),{...c,lista:i.devendo.length?i.devendo.map(j=>j.nome):['Fulano','Ciclano']});
   const j=i.devendo[0];const ab=j?abertos(j):[S.mes];
+  const p3=$('prev3');if(p3)p3.textContent=montar(fd.get('template3'),{nome:c.nome,jogador:(aniversariantes().hoj[0]||S.jog.find(j=>j.ativo!==false)||{nome:'Fulano'}).nome},TPL3);
   $('prev2').textContent=montar(fd.get('template2'),{...c,jogador:j?j.nome:'Fulano',meses:listaMeses(ab,c.valor),lista:ab.map(mesLongo),total:c.valor*ab.length},TPL2)}
 function render(){
   const lk=travado();$('lock').hidden=!lk;
@@ -575,7 +614,7 @@ function render(){
   $('btnVoltar').hidden=S.tab==='inicio'&&!(S.pilha||[]).length;
   if(S.tab==='ajustes'&&S.sujo){const b=$('accBox');if(b)b.innerHTML=accHTML();return}
   $('view').innerHTML={inicio:vInicio,mensal:vMensal,compras:vCompras,elenco:vElenco,ajustes:vAjustes}[S.tab]();
-  if(S.tab==='ajustes')prev();
+  if(S.tab==='ajustes'){prev();pushEstado()}
   if(S.tab==='compras')filtraCx();
 }
 
@@ -604,7 +643,7 @@ addEventListener('popstate',()=>{
   if(Date.now()-saidaEm<2500){history.back();return}
   saidaEm=Date.now();toast('Toque em voltar de novo para sair');try{history.pushState({cp:'app'},'')}catch{}});
 $('ov').addEventListener('click',e=>{if(e.target.id==='ov')fechar()});
-$('sheet').addEventListener('input',e=>{if(e.target.name==='valor')totPag();if(e.target.name==='qtd'||e.target.name==='unit')totCompra();if(e.target.name==='tel'){const i=e.target,v=fmtTel(i.value);if(i.value!==v){i.value=v;i.setSelectionRange(v.length,v.length)}}});
+$('sheet').addEventListener('input',e=>{if(e.target.name==='valor')totPag();if(e.target.name==='qtd'||e.target.name==='unit')totCompra();if(e.target.name==='aniversario'){const i=e.target,v=fmtAni(i.value);if(i.value!==v)i.value=v}if(e.target.name==='tel'){const i=e.target,v=fmtTel(i.value);if(i.value!==v){i.value=v;i.setSelectionRange(v.length,v.length)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')fechar()});
 let ocupado=false;
 $('sheet').addEventListener('submit',async e=>{e.preventDefault();if(!onSubmit||ocupado)return;ocupado=true;const bs=[...e.target.querySelectorAll('button')];bs.forEach(b=>b.disabled=true);
@@ -742,11 +781,14 @@ function abrirJog(id){
   const j=S.jog.find(x=>x.id===id);if(!j)return;const {id:_,...r}=j;
   sheet(`<h3>Editar jogador</h3><label class="f">Nome<input name="nome" required maxlength="60" value="${esc(j.nome)}"></label>
   <label class="f">WhatsApp (opcional)<input name="tel" type="tel" inputmode="tel" maxlength="20" value="${esc(fmtTel(j.tel))}" placeholder="(11)99999-9999" autocomplete="off"></label>
+  <label class="f">Aniversário (dia/mês, opcional)<input name="aniversario" inputmode="numeric" maxlength="5" value="${esc(aniDM(j.aniversario))}" placeholder="25/12" autocomplete="off"></label>
   <label class="f">Começou a jogar em (opcional)<input name="inicio" type="month" value="${esc(j.inicio||'')}"><small style="display:block;margin-top:4px">Os meses antes disso não são cobrados.</small></label>
   <div class="f" style="margin-bottom:12px;font-size:14px;color:var(--mute)">Posição${seg('tipo',['Linha','Goleiro (isento)'],j.goleiro?'Goleiro (isento)':'Linha')}</div><p class="mute">Com o WhatsApp cadastrado, a cobrança individual abre direto na conversa dele. Pagamentos já lançados continuam no caixa se você excluir o jogador.</p>${foot('Excluir')}`,
   async fd=>{const nome=String(fd.get('nome')).trim();if(!nome)return false;const tel=fmtTel(fd.get('tel'));if(tel&&!telZap(tel)){toast('WhatsApp inválido. Use DDD + número.');return false}
     const ini=String(fd.get('inicio')||'');if(ini&&!/^\d{4}-\d{2}$/.test(ini)){toast('Mês de início inválido.');return false}
-    return put('jogadores',j.id,{...r,nome,tel,inicio:ini,ativo:j.ativo!==false,goleiro:fd.get('tipo')!=='Linha',criado:j.criado||Date.now()})});
+    const av=String(fd.get('aniversario')||'').trim();let aniversario='';
+    if(av){const m=av.match(/^(\d{1,2})\/(\d{1,2})$/),dd=m?+m[1]:0,mm=m?+m[2]:0;if(!m||mm<1||mm>12||dd<1||dd>new Date(2024,mm,0).getDate()){toast('Aniversário inválido. Use dia/mês, ex.: 25/12.');return false}aniversario=pad(mm)+'-'+pad(dd)}
+    return put('jogadores',j.id,{...r,nome,tel,inicio:ini,aniversario,ativo:j.ativo!==false,goleiro:fd.get('tipo')!=='Linha',criado:j.criado||Date.now()})});
   const d=$('sheet').querySelector('[data-x=del]');d.onDel=()=>del('jogadores',j.id,r,'Jogador');
 }
 
@@ -760,7 +802,7 @@ document.addEventListener('click',async e=>{
   else if(k==='delOrg'){const u=a.dataset.u;
     sheet(`<h3>Remover acesso?</h3><p><b>${esc(u)}</b> não vai mais conseguir ver nem lançar nada no caixa.</p><div class="actions"><button class="btn danger" style="flex:1">Remover</button><button type="button" class="btn plain" data-x="fechar">Cancelar</button></div>`,
     async()=>{const {error}=await sb.from('organizadores').delete().eq('email',u);if(error){toast('Não foi possível remover.');return false}await carregarOrgs();toast(u+' removido');return true})}
-  else if(k==='tplPadrao'){$(a.dataset.t).value=a.dataset.t==='tpl2'?TPL2:TPL;S.sujo=true;prev()}
+  else if(k==='tplPadrao'){$(a.dataset.t).value=a.dataset.t==='tpl2'?TPL2:a.dataset.t==='tpl3'?TPL3:TPL;S.sujo=true;prev()}
   else if(k==='novoAno')abrirAno();
   else if(k==='tab')irPara(a.dataset.t);
   else if(k==='voltar')voltar();
@@ -772,6 +814,9 @@ document.addEventListener('click',async e=>{
   else if(k==='cxTipo'){S.cxTipo=a.dataset.v;render()}
   else if(k==='prestImagem')gerarPrestImagem();
   else if(k==='inad')abrirInad();
+  else if(k==='pushOn')pushAtivar();
+  else if(k==='pushOff')pushDesativar();
+  else if(k==='pushTeste')pushTestar();
   else if(k==='cor'||k==='modo'){lsS(k==='cor'?'cp_cor':'cp_modo',a.dataset.v);aplicaTema();a.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===a)))}
   else if(k==='inadImagem')gerarInadImagem();
   else if(k==='inadShare'){if(S.inadBlob)compartilharBlob(S.inadBlob,`inadimplentes-${hoje()}.png`,'Inadimplentes',inadCurto())}
@@ -785,8 +830,8 @@ document.addEventListener('click',async e=>{
   else if(k==='cobrar'){const txt=cobTxt();
     try{await navigator.clipboard.writeText(txt);toast('Cobrança copiada. É só colar no grupo.')}catch{sheet(`<h3>Cobrança</h3><p class="mute">Copie o texto abaixo:</p><textarea readonly style="width:100%;min-height:120px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px">${esc(txt)}</textarea><div class="actions"><button type="button" class="btn plain" data-x="fechar">Fechar</button></div>`,null)}}
 });
-for(const ev of ['keyup','click','select'])document.addEventListener(ev,e=>{if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd]});
-document.addEventListener('input',e=>{if(e.target.id==='buscaCx'){filtraCx();return}if(e.target.id==='busca'){const q=normaliza(e.target.value.trim());let n=0;document.querySelectorAll('[data-nome]').forEach(r=>{const ok=!q||r.dataset.nome.includes(q);r.style.display=ok?'':'none';if(ok)n++});const nd=$('buscaNada');if(nd)nd.hidden=n>0;return}if(e.target.id==='tpl'||e.target.id==='tpl2')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd];if(e.target.closest('#fCfg')){S.sujo=true;prev()}});
+for(const ev of ['keyup','click','select'])document.addEventListener(ev,e=>{if(e.target.id==='tpl'||e.target.id==='tpl2'||e.target.id==='tpl3')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd]});
+document.addEventListener('input',e=>{if(e.target.id==='buscaCx'){filtraCx();return}if(e.target.id==='busca'){const q=normaliza(e.target.value.trim());let n=0;document.querySelectorAll('[data-nome]').forEach(r=>{const ok=!q||r.dataset.nome.includes(q);r.style.display=ok?'':'none';if(ok)n++});const nd=$('buscaNada');if(nd)nd.hidden=n>0;return}if(e.target.id==='tpl'||e.target.id==='tpl2'||e.target.id==='tpl3')S.tplPos[e.target.id]=[e.target.selectionStart,e.target.selectionEnd];if(e.target.closest('#fCfg')){S.sujo=true;prev()}});
 document.addEventListener('change',e=>{if(e.target.id==='selAno'){const v=e.target.value;if(v==='novo'){e.target.value=String(S.ano);abrirAno()}else setAno(+v)}});
 document.addEventListener('submit',async e=>{
   if(e.target.id==='fJog'){e.preventDefault();const i=e.target.nome;const nome=i.value.trim();if(!nome)return;
@@ -795,7 +840,7 @@ document.addEventListener('submit',async e=>{
   else if(e.target.id==='fCfg'){e.preventDefault();const f=new FormData(e.target);const valor=num(f.get('valor')||0),si=num(f.get('saldoInicial')||0);
     if(isNaN(valor)||isNaN(si)){toast('Confira os valores.');return}
     if(!db||S.ro){toast('Sem conexão: não foi possível salvar.');return}
-    try{await db.doc('config/geral').set({...S.cfg,nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,anoInicial:Number(f.get('anoInicial'))||null,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,diaLimite:Number(f.get('diaLimite'))||10,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
+    try{await db.doc('config/geral').set({...S.cfg,template3:String(f.get('template3')||'').trim()===TPL3.trim()?'':String(f.get('template3')||''),nome:String(f.get('nome')||'').trim()||DEF.nome,valor,valores:{...(S.cfg.valores||{}),[S.ano]:valor},saldoInicial:si,anoInicial:Number(f.get('anoInicial'))||null,diaCobranca:f.get('diaCobranca')?Number(f.get('diaCobranca')):null,diaLimite:Number(f.get('diaLimite'))||10,pix:String(f.get('pix')||'').trim(),template:String(f.get('template')||'').trim()===TPL?'':String(f.get('template')||'').replace(/\r/g,''),template2:String(f.get('template2')||'').trim()===TPL2?'':String(f.get('template2')||'').replace(/\r/g,'')});S.sujo=false;toast('Ajustes salvos')}catch{toast('Não foi possível salvar.')}}
 });
 
 let qBlob=null,qAno=0;
@@ -900,7 +945,7 @@ const SB_URL='https://gzpwjszizlllofszzupi.supabase.co',SB_KEY='eyJhbGciOiJIUzI1
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const MAP={jogadorId:'jogador_id',jogadorNome:'jogador_nome',saldoInicial:'saldo_inicial',anoInicial:'ano_inicial',diaCobranca:'dia_cobranca',diaLimite:'dia_limite'},RMAP=Object.fromEntries(Object.entries(MAP).map(([a,b])=>[b,a]));
 const NUMS=new Set(['valor','unit','saldo_inicial','ano_inicial','qtd','criado','dia_cobranca','dia_limite']);
-const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','ano_inicial','pix','template','template2','anos','dia_cobranca','dia_limite']};
+const COLS={jogadores:['nome','ativo','goleiro','tel','inicio','isentos','aniversario','criado'],mensalidades:['jogador_id','jogador_nome','mes','valor','data','forma','lote','criado'],compras:['item','categoria','qtd','unit','valor','forma','data','obs','criado'],entradas:['descricao','categoria','valor','data','obs','criado'],config:['nome','valor','valores','saldo_inicial','ano_inicial','pix','template','template2','template3','anos','dia_cobranca','dia_limite']};
 function toRow(t,o,id){const r={id};for(const c of COLS[t]){let v=o[RMAP[c]||c];if(v===undefined||v==='' && c==='data')v=null;
   if(c==='isentos'||c==='anos')v=Array.isArray(v)?v:[];if(c==='valores'&&(v==null||typeof v!=='object'))v={};if(c==='ativo'&&v==null)v=true;if(c==='goleiro'&&v==null)v=false;if(c==='qtd'&&v==null)v=1;r[c]=v}return r}
 function fromRow(r){const o={};for(const k in r){if(k==='id')continue;let v=r[k];if(v===null)continue;if(NUMS.has(k))v=Number(v);o[RMAP[k]||k]=v}return o}
